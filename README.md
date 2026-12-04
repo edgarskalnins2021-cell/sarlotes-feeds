@@ -14,7 +14,7 @@ dinamiskā remarketinga plūsma latviski):
 | `hindee.xml` | Hind.ee, Igaunija (skat. sadaļu "Hind.ee") | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/hindee.xml |
 | `kaina24.xml` | Kaina24.lt, Lietuva (skat. sadaļu "Kaina24.lt") | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/kaina24.xml |
 | `google-lv.xml.gz` | Google Merchant Center, Latvija, latviešu valodā (skat. sadaļu "Google") – vēl nav pieslēgts | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-lv.xml.gz |
-| `google-ee-en.xml.gz` | Google Merchant Center, Igaunija, angliski (sharlottekangad.ee/en) – savs konts | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-ee-en.xml.gz |
+| `google-ee-en.xml.gz` | Google Merchant Center, Igaunija, angliski (sharlottekangad.ee/en) – savs konts (5924842013) | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-ee-en.xml.gz |
 | `google-lt-en.xml.gz` | Google Merchant Center, Lietuva, angliski (sarlotesaudiniai.lt/en) – savs konts (5902483950) | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-lt-en.xml.gz |
 | `google-ads-custom-lv.csv` | Google Ads dinamiskā remarketinga plūsma "Pielāgoti" (Custom), latviski (skat. sadaļu "Google Ads Custom") – vēl nav pieslēgts | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-ads-custom-lv.csv |
 
@@ -200,7 +200,7 @@ Tas pats kods kā `google-lv.xml.gz`, atšķirības:
 | `g:custom_label_*` | angliski: tips, "by the metre"/"by the piece", cenu grupa, "sale" |
 | `g:product_type`, `g:custom_label_0` | ja tips nav iztulkots angliski (sakrīt ar latvisko) – netiek likts (Google: vienā avotā viena valoda) |
 | `g:color` (visi 3 faili) | tikai krāsa: varianta numurs ("2. variants", "tone"), apraksts ar pieturzīmēm – netiek likts; vairākas krāsas – ar "/" (līdz 3) |
-| `g:return_policy_label` | tikai Lietuvā: metrā tirgotajām `cut-to-length` → Merchant Center izņēmums "cut-to-length policy" (atpakaļ tikai bojātas, maiņa nav – kā noteikumos par nogrieztām precēm) |
+| `g:return_policy_label` | Lietuvā un Igaunijā (kopš 04.12.2026): metrā tirgotajām `cut-to-length` → Merchant Center izņēmums "cut-to-length policy" (atpakaļ tikai bojātas, maiņa nav – kā noteikumos par nogrieztām precēm) |
 
 Drošība: ja `/en/` pāradresē prom vai vairāk nekā 25 % nosaukumu nav angliski – paliek iepriekšējā versija.
 Pārbaudes darbs pēc katras izvietošanas atver 3 nejaušas preču lapas kā Google robots (Storebot-Google).

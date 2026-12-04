@@ -411,6 +411,9 @@ export const CONFIG = {
     ee: {
       file: 'google-ee-en.xml.gz', shopUrl: 'https://sharlottekangad.ee', pathPrefix: '/en', country: 'EE',
       countryLabel: 'Igaunijas', storeName: 'Šarlotte kangad',
+      // Kā Lietuvai: Merchant Center EE kontā (5924842013, izveidots 04.12.2026) ir atgriešanas izņēmums ar šo
+      // etiķeti (tikai bojātas preces, maiņa nav) – metrā tirgotās preces nogriež pēc pircēja izvēles.
+      returnPolicyLabelCut: 'cut-to-length',
     },
     lt: {
       file: 'google-lt-en.xml.gz', shopUrl: 'https://sarlotesaudiniai.lt', pathPrefix: '/en', country: 'LT',

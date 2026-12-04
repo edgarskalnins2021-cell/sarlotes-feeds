@@ -1,8 +1,9 @@
 // Ģenerē public/salidzini.xml, kurpirkt.xml, ceno.xml, cenueksperts.xml (Latvija), hindee.xml (Igaunija),
 // kaina24.xml (Lietuva), google-lv.xml.gz (Google Merchant Center, latviski) un google-ee-en.xml.gz / google-lt-en.xml.gz
 // (Google Merchant Center Igaunijai un Lietuvai, angliski; saspiesti .gz), google-com-at.xml.gz u.c. (charlottesfabric.com,
-// 8 valstis, katrai sava cena) un google-ads-custom-lv.csv (Google Ads dinamiskā remarketinga plūsma "Pielāgoti" / Custom,
-// latviski).
+// 8 valstis, katrai sava cena), google-ads-custom-lv.csv (Google Ads dinamiskā remarketinga plūsma "Pielāgoti" / Custom,
+// latviski) un piegade.json / piegade.csv / piegade.html (Shopify piegādes cenas un dienas; no tām arī Google EE, LT un
+// .com plūsmu piegāde – shipping.mjs).
 //
 // Datu avots:
 //  - ja ir iestatīti SHOPIFY_CLIENT_ID un SHOPIFY_CLIENT_SECRET → Shopify Admin API (pilni dati:
@@ -20,6 +21,8 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { CONFIG, buildItems, toXml, toKurpirktXml, kurpirktCombinedItems, toCenoXml, toCenuekspertsXml, toHindeeXml, toKaina24Xml,
   toGoogleXml, toGoogleAdsCustomCsv, validateGoogleAdsCustomCsv, parseCsv, htmlToPlain, BALTIC_LETTERS, comMarkets } from './feed-core.mjs';
+import { SHIPPING_PROFILES_QUERY, SHIPPING_QUERY_UNSTABLE, SHIPPING_QUERY_STABLE, normalizeShippingUnstable, normalizeShippingStable,
+  carryDays, liveShipping, toShippingJson, toShippingCsv, toShippingHtml } from './shipping.mjs';
 
 const STORE = process.env.SHOPIFY_STORE || 'sarlotesaudumi.myshopify.com';
 const API_VERSION = process.env.SHOPIFY_API_VERSION || '2026-10';
@@ -63,8 +66,8 @@ async function getToken() {
   return (await res.json()).access_token;
 }
 
-async function gql(token, query, variables = {}) {
-  const res = await fetchRetry(`https://${STORE}/admin/api/${API_VERSION}/graphql.json`, {
+async function gql(token, query, variables = {}, version = API_VERSION) {
+  const res = await fetchRetry(`https://${STORE}/admin/api/${version}/graphql.json`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token },
     body: JSON.stringify({ query, variables }),
@@ -101,8 +104,7 @@ function grams(w) {
   return w.value * f;
 }
 
-async function fromAdminApi() {
-  const token = await getToken();
+async function fromAdminApi(token) {
   const start = await gql(token, `mutation($q: String!) {
     bulkOperationRunQuery(query: $q, groupObjects: false) {
       bulkOperation { id status } userErrors { field message }
@@ -349,7 +351,7 @@ async function buildGoogle(items, prev) {
 
 // google-ee-en.xml / google-lt-en.xml: valsts domēna angļu versija (/en/products.json). Ja neizdodas vai rezultāts
 // aizdomīgs (maz preču, teksti nav angliski) – paliek iepriekšējā versija; ja tādas nav – fails šoreiz netiek izveidots.
-async function buildGoogleMarket({ key, file, market }, items, prev) {
+async function buildGoogleMarket({ key, file, market, shippingFrom }, items, prev) {
   try {
     const list = await fetchStoreRaw(market.shopUrl, 'en', market.pathPrefix, market.query);
     const nonEnglish = list.filter((p) => BALTIC_LETTERS.test(p.title || '')).length;
@@ -370,6 +372,7 @@ async function buildGoogleMarket({ key, file, market }, items, prev) {
     if (prev?.[key]?.items && r.stats.items < prev[key].items * 0.5 && process.env.FORCE !== '1') {
       throw new Error(`preču skaits nokrities no ${prev[key].items} uz ${r.stats.items}`);
     }
+    if (shippingFrom) r.stats.shippingFrom = shippingFrom; // 'shopify' – piegāde no Shopify, 'config' – no CONFIG
     return r;
   } catch (err) {
     console.log(`::warning title=${file}::${err.message} – paliek iepriekšējā versija`);
@@ -407,6 +410,90 @@ async function buildGoogleAdsCustom(items, prev) {
     console.log(`${file} šoreiz netiek izveidots (iepriekšējās versijas nav).`);
     return null;
   }
+}
+
+// ---------- Piegāde (piegade.json, piegade.csv, piegade.html) ----------
+// Shopify Settings → Shipping and delivery: cenas, svara / summas robežas un paredzamās dienas (shipping.mjs). Dienas –
+// tikai API versijā "unstable"; kad Shopify tās ieliks stabilā versijā, var iestatīt SHOPIFY_SHIPPING_API_VERSION.
+const SHIPPING_API_VERSION = process.env.SHOPIFY_SHIPPING_API_VERSION || 'unstable';
+const SHIPPING_FILES = ['piegade.json', 'piegade.csv', 'piegade.html'];
+
+// Vienas piegādes profila vietu grupas zonas pa lapām.
+async function shippingZones(token, version, query, profileId, groupId) {
+  const zones = [];
+  let after = null;
+  for (let page = 0; page < 200; page++) {
+    const conn = (await gql(token, query, { id: profileId, group: groupId, after }, version))
+      .deliveryProfile?.profileLocationGroups?.[0]?.locationGroupZones;
+    if (!conn) return zones;
+    zones.push(...conn.nodes);
+    if (!conn.pageInfo.hasNextPage) return zones;
+    after = conn.pageInfo.endCursor;
+    await sleep(250);
+  }
+  throw new Error('pārāk daudz piegādes zonu (vairāk par 200 lapām)');
+}
+
+// Visi piegādes profili → rindas (shipping.mjs). Ja jaunais API (ar dienām) nestrādā – stabilā versija bez dienām.
+export async function fetchShipping(token) {
+  const profiles = (await gql(token, SHIPPING_PROFILES_QUERY)).deliveryProfiles.nodes;
+  const collect = async (version, query) => {
+    const out = [];
+    for (const p of profiles) {
+      const zones = [];
+      for (const g of p.profileLocationGroups) zones.push(...await shippingZones(token, version, query, p.id, g.locationGroup.id));
+      out.push({ name: p.name, default: p.default, zones });
+    }
+    return out;
+  };
+  try {
+    return { source: 'unstable', rows: normalizeShippingUnstable(await collect(SHIPPING_API_VERSION, SHIPPING_QUERY_UNSTABLE)) };
+  } catch (err) {
+    console.log(`::warning title=Piegādes dienas::Shopify dienas nav nolasāmas (${String(err.message).slice(0, 300)}) – cenas no stabilās API versijas, dienas – pēdējās zināmās`);
+    return { source: 'stable', rows: normalizeShippingStable(await collect(API_VERSION, SHIPPING_QUERY_STABLE)), daysError: err.message };
+  }
+}
+
+// Ja Shopify piegāde nav nolasāma vai rezultāts aizdomīgs – paliek iepriekšējie faili (un plūsmām – to dati);
+// ja to nav – piegādes failu šoreiz nav, un plūsmām piegāde no CONFIG.
+async function buildShipping(token, prev) {
+  try {
+    if (!token) throw new Error('nav Shopify Admin API piekļuves');
+    const { source, rows, daysError } = await fetchShipping(token);
+    const countries = new Set(rows.map((r) => r.country)).size;
+    if (rows.length < 10 || countries < 3) throw new Error(`aizdomīgi maz piegādes cenu (${rows.length}, valstis: ${countries})`);
+    if (prev?.piegade?.rates && rows.length < prev.piegade.rates * 0.5 && process.env.FORCE !== '1') {
+      throw new Error(`piegādes cenu skaits nokrities no ${prev.piegade.rates} uz ${rows.length}`);
+    }
+    let carried = 0;
+    if (rows.some((r) => r.price != null && r.daysMin == null)) {
+      const old = await fetchPrevious('piegade.json');
+      try { if (old) carried = carryDays(rows, JSON.parse(old).rows); } catch { /* bojāts iepriekšējais – dienu nav */ }
+    }
+    const data = toShippingJson(rows, source, new Date().toISOString());
+    const stats = { rates: rows.length, countries, source, withDays: rows.filter((r) => r.daysMin != null).length,
+      daysFromPrevious: carried, profiles: data.profiles.length, ...(daysError ? { daysError: String(daysError).slice(0, 300) } : {}) };
+    return { data, stats, files: { 'piegade.json': JSON.stringify(data, null, 2), 'piegade.csv': toShippingCsv(rows), 'piegade.html': toShippingHtml(data) } };
+  } catch (err) {
+    console.log(`::warning title=piegade.json::${err.message} – paliek iepriekšējā versija`);
+    const files = {};
+    for (const f of SHIPPING_FILES) { const old = await fetchPrevious(f); if (old != null) files[f] = old; }
+    if (!files['piegade.json']) { console.log('Piegādes faili šoreiz netiek izveidoti (iepriekšējās versijas nav).'); return null; }
+    let data = null;
+    try { data = JSON.parse(files['piegade.json']); } catch { /* bojāts – plūsmām piegāde no CONFIG */ }
+    return { data, files, stats: { ...(prev?.piegade || {}), rates: data?.rows?.length ?? 0, carriedOver: true, error: err.message } };
+  }
+}
+
+// Google EE / LT / .com: piegāde no Shopify (liveShipping); ja Shopify datu nav vai valstij piegādes nav – no CONFIG.
+export function withLiveShipping(f, rows) {
+  const base = f.market.shipping || CONFIG.googleMarkets.common.shipping;
+  const live = rows ? liveShipping(rows, f.market.country, base) : null;
+  if (!live) {
+    if (rows) console.log(`::warning title=${f.file}::Shopify nav piegādes uz ${f.market.country} – piegāde no CONFIG`);
+    return { ...f, shippingFrom: 'config' };
+  }
+  return { ...f, market: { ...f.market, shipping: live }, shippingFrom: 'shopify' };
 }
 
 // .com valstis: stats.json atslēga googleComAt, googleComBe … (comKey); viens fails un datu avots katrai valstij.
@@ -449,7 +536,8 @@ const FOREIGN = [
 async function main() {
   const useAdmin = !!(CLIENT_ID && CLIENT_SECRET);
   console.log(`Datu avots: ${useAdmin ? 'Shopify Admin API' : 'publiskais /products.json'}`);
-  const products = useAdmin ? await fromAdminApi() : await fromStorefront();
+  const token = useAdmin ? await getToken() : null;
+  const products = useAdmin ? await fromAdminApi(token) : await fromStorefront();
   // items – visi varianti (Google); stats.items – Salidzini/KurPirkt ieraksti (apģērbiem viens katrai krāsai).
   const { items, stats } = buildItems(products, CONFIG);
   if (stats.items < 100) throw new Error(`Aizdomīgi maz preču (${stats.items}) – fails netiek pārrakstīts.`);
@@ -484,9 +572,14 @@ async function main() {
   for (const f of FOREIGN) foreign.push({ ...f, result: await buildForeign(f, items, prev) });
   // Google Merchant Center (latviski) – tāds pats ieraksts kā ārvalstu failiem (fails, saite, skaits).
   foreign.push({ key: 'google', file: 'google-lv.xml.gz', title: 'Google', gzip: true, result: await buildGoogle(items, prev) });
+  // Piegādes cenas un dienas no Shopify (piegade.*) – arī Google EE, LT un .com plūsmu piegādei.
+  const ship = await buildShipping(token, prev);
   // Google Merchant Center Igaunijai un Lietuvai (angliski, katrai savs konts un domēns) un charlottesfabric.com
   // valstīm (viens konts, katrai valstij savs fails ar savu cenu).
-  for (const f of GOOGLE_MARKETS) foreign.push({ ...f, result: await buildGoogleMarket(f, items, prev) });
+  for (const f of GOOGLE_MARKETS) {
+    const fm = withLiveShipping(f, ship?.data?.rows || null);
+    foreign.push({ ...fm, result: await buildGoogleMarket(fm, items, prev) });
+  }
   // Google Ads dinamiskā remarketinga plūsma "Pielāgoti" (Custom), latviski – tie paši ieraksti kā google-lv.xml.
   foreign.push({ key: 'googleAdsCustom', file: CONFIG.googleAdsCustom.file, title: 'Google Ads Custom',
     result: await buildGoogleAdsCustom(items, prev) });
@@ -504,6 +597,7 @@ async function main() {
     if (f.gzip) await writeFile(`${OUT_DIR}/${f.file}`, gzipSync(Buffer.from(f.result.xml, 'utf8'), { level: 9 }));
     else await writeFile(`${OUT_DIR}/${f.file}`, f.result.xml, 'utf8');
   }
+  if (ship) for (const [name, text] of Object.entries(ship.files)) await writeFile(`${OUT_DIR}/${name}`, text, 'utf8');
   // "items" = Salidzini preču skaits (to izmanto drošības pārbaude); pārējie – atsevišķi.
   // KurPirkt = tās pašas preces + kopīgie ieraksti faila sākumā (CONFIG.kurpirktCombined).
   const kpSkipped = {};
@@ -511,11 +605,13 @@ async function main() {
   const kurpirkt = { items: stats.items + kpCombined.length, combined: kpCombined.length, combinedSkipped: kpSkipped };
   const all = { ...stats, kurpirkt, ceno: ceno.stats, cenueksperts: cenu.stats };
   for (const f of foreign) if (f.result) all[f.key] = f.result.stats;
+  if (ship) all.piegade = ship.stats;
   await writeFile(`${OUT_DIR}/stats.json`, JSON.stringify({ generated: now, source: useAdmin ? 'admin' : 'storefront', ...all }, null, 2));
   const made = foreign.filter((f) => f.result);
   const links = made.map((f) => ` · <a href="${f.file}">${f.file}</a>`).join('');
   const counts = made.map((f) => `, ${f.title}: ${f.result.stats.items}`).join('');
-  await writeFile(`${OUT_DIR}/index.html`, `<!doctype html><meta charset="utf-8"><title>Šarlotes audumi – XML</title><p><a href="salidzini.xml">salidzini.xml</a> · <a href="kurpirkt.xml">kurpirkt.xml</a> · <a href="ceno.xml">ceno.xml</a> · <a href="cenueksperts.xml">cenueksperts.xml</a>${links} · ${stats.items} preces (Ceno: ${ceno.stats.items}, Cenueksperts: ${cenu.stats.items}${counts}) · ${now}</p>`);
+  const shipLinks = ship ? `<p>Piegāde: <a href="piegade.html">piegade.html</a> (cenas un dienas) · <a href="piegade.json">piegade.json</a> · <a href="piegade.csv">piegade.csv</a> · ${ship.stats.rates} cenas</p>` : '';
+  await writeFile(`${OUT_DIR}/index.html`, `<!doctype html><meta charset="utf-8"><title>Šarlotes audumi – XML</title><p><a href="salidzini.xml">salidzini.xml</a> · <a href="kurpirkt.xml">kurpirkt.xml</a> · <a href="ceno.xml">ceno.xml</a> · <a href="cenueksperts.xml">cenueksperts.xml</a>${links} · ${stats.items} preces (Ceno: ${ceno.stats.items}, Cenueksperts: ${cenu.stats.items}${counts}) · ${now}</p>${shipLinks}`);
   console.log(JSON.stringify(all, null, 2));
 }
 

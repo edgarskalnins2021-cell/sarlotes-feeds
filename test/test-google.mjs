@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { buildItems, toGoogleXml, googleGtin, googleColor, htmlToPlain, CONFIG, comMarkets } from '../feed-core.mjs';
 import { normalizeLvStore } from '../generate.mjs';
+import { liveShipping } from '../shipping.mjs';
 
 let n = 1;
 const v = (o) => ({ id: `gid://shopify/ProductVariant/${7000 + n++}`, title: 'Default Title', price: 1, compareAtPrice: null, available: true,
@@ -394,6 +395,52 @@ assert.equal(ee.stats.typeNotTranslated, 0);
   }
   // EE/LT nav mainījušies: bez ?country, ID shopify_ZZ_, ceļā laiks 3–4
   assert.ok(!ee.xml.includes('country=') && ee.xml.includes('<g:min_transit_time>3</g:min_transit_time>'));
+}
+
+// ---------- Piegāde no Shopify (shipping.mjs liveShipping): cenas, svara robežas un dienas katram veidam ----------
+{
+  const r = (cc, type, method, price, w, d, extra = {}) => ({ country: cc, type, method, price, currency: 'EUR', active: true, defaultProfile: true,
+    weightMin: w[0], weightMax: w[1], cartMin: null, cartMax: null, daysMin: d[0], daysMax: d[1], ...extra });
+  const shopRows = [
+    r('AT', 'courier', 'Lieferung per Kurierdienst', 18.9, [0, 3], [3, 5]), r('AT', 'courier', 'Lieferung per Kurierdienst', 29.9, [3.0001, null], [4, 6]),
+    r('BE', 'courier', 'Levering via koerierdienst', 14.9, [0, 3], [3, 5]), r('BE', 'courier', 'Levering via koerierdienst', 19.9, [3.0001, null], [3, 5]),
+    r('BE', 'locker', 'DPD - pakketautomaat', 22.9, [0, 30], [3, 5]), r('BE', 'locker', 'dpd_be_pickuppoint', 22.9, [0, 30], [3, 5]),
+    r('EE', 'courier', 'Kulleriga kohaletoimetamine', 15.9, [null, null], [3, 5]), r('EE', 'locker', 'DPD - pakiautomaati', 6.99, [0, 30], [3, 5]),
+    r('EE', 'locker', 'Omniva - pakiautomaati', 5.99, [0, 30], [2, 3]),
+    r('LV', 'locker', 'Omniva - pakomātu', 3.3, [0, 30], [2, 3]), r('LV', 'locker', 'Omniva - pakomātu', 0, [0, 30], [2, 3], { cartMin: 70, free: true }),
+    r('LV', 'courier', 'Piegāde ar kurjeru', 11.9, [0, 3], [3, 5]), r('LV', 'courier', 'Piegāde ar kurjeru', 15.9, [3.0001, null], [3, 5]),
+  ];
+  const parse = (xmlText) => [...xmlText.matchAll(/<item>\n([\s\S]*?)\n<\/item>/g)].map((mm) => ({ body: mm[1] }));
+  const ship = (cc, service, price, t) => `<g:shipping><g:country>${cc}</g:country><g:service>${service}</g:service><g:price>${price} EUR</g:price>`
+    + `<g:min_handling_time>0</g:min_handling_time><g:max_handling_time>1</g:max_handling_time>`
+    + `<g:min_transit_time>${t[0]}</g:min_transit_time><g:max_transit_time>${t[1]}</g:max_transit_time></g:shipping>`;
+  const byHandle = (res, h) => parse(res.xml).find((x) => x.body.includes(`/products/${h}`)).body;
+  const ships = (body) => body.match(/<g:shipping>.*?<\/g:shipping>/g) || [];
+
+  // Austrija: Shopify cenas (šeit 18,90 / 29,90 – citas nekā CONFIG) un katrai svara pakāpei savas dienas
+  const at = comMarkets(CONFIG).find((x) => x.country === 'AT');
+  const ra = toGoogleXml(items, normalizeLvStore(enJson), CONFIG, { ...at, shipping: liveShipping(shopRows, 'AT', at.shipping) });
+  assert.deepEqual(ships(byHandle(ra, 'cotton-fabric-beige-checks')), [ship('AT', 'Courier', '18.90', [3, 4])], 'Shopify 3–5 → ceļā 3–4 (+ apstrāde 0–1)');
+  assert.deepEqual(ships(byHandle(ra, 'dressmakers-dummy')), [ship('AT', 'Courier', '29.90', [4, 5])], '4,5 kg: virs 3 kg, Shopify 4–6');
+  assert.deepEqual(ships(byHandle(ra, 'fabric-roll')), [ship('AT', 'Courier', '29.90', [4, 5])]);
+  // Beļģija: pakomāts vienreiz (tehniskais dublikāts ar tādu pašu cenu – ne), > 30 kg un "tikai kurjers" – bez pakomāta
+  const be = comMarkets(CONFIG).find((x) => x.country === 'BE');
+  const rb = toGoogleXml(items, normalizeLvStore(enJson), CONFIG, { ...be, shipping: liveShipping(shopRows, 'BE', be.shipping) });
+  assert.deepEqual(ships(byHandle(rb, 'cotton-fabric-beige-checks')), [ship('BE', 'DPD parcel locker', '22.90', [3, 4]), ship('BE', 'Courier', '14.90', [3, 4])]);
+  assert.deepEqual(ships(byHandle(rb, 'dressmakers-dummy')), [ship('BE', 'Courier', '19.90', [3, 4])]);
+  assert.deepEqual(ships(byHandle(rb, 'fabric-roll')), [ship('BE', 'Courier', '19.90', [3, 4])]);
+  // Igaunija: lētākais pakomāts (Omniva 5,99, Shopify 2–3 dienas → ceļā 2) + kurjers 15,90 (3–5 → 3–4); DPD 6,99 – ne
+  const re = toGoogleXml(items, normalizeLvStore(enJson), CONFIG, { ...CONFIG.googleMarkets.ee,
+    shipping: liveShipping(shopRows, 'EE', CONFIG.googleMarkets.common.shipping) });
+  assert.deepEqual(ships(byHandle(re, 'cotton-fabric-beige-checks')), [ship('EE', 'Omniva parcel locker', '5.99', [2, 2]), ship('EE', 'Courier', '15.90', [3, 4])]);
+  assert.ok(!re.xml.includes('6.99 EUR'));
+  // Bez maksas no 70 € (kā Omniva Latvijā): prece par 75 € – 0,00 €; lētākai – 3,30 €
+  const lvMarket = { ...CONFIG.googleMarkets.ee, country: 'LV', countryLabel: 'Latvijas', shipping: liveShipping(shopRows, 'LV') };
+  const dear = enJson.map((x) => (x.handle === 'drops-air-yarn' ? { ...x, variants: x.variants.map((vv) => ({ ...vv, price: '75.00' })) } : x));
+  const rl = toGoogleXml(items, normalizeLvStore(dear), CONFIG, lvMarket);
+  assert.ok(ships(byHandle(rl, 'drops-air-yarn')).includes(ship('LV', 'Omniva parcel locker', '0.00', [2, 2])));
+  assert.ok(ships(byHandle(rl, 'cotton-fabric-beige-checks')).includes(ship('LV', 'Omniva parcel locker', '3.30', [2, 2])));
+  assert.equal(rl.stats.with.shipping, rl.stats.items, 'katrai precei ir piegāde');
 }
 
 console.log('Google pārbaudes izietas:', JSON.stringify(stats), '| EE:', JSON.stringify(ee.stats));

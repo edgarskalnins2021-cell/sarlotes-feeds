@@ -1,0 +1,51 @@
+name: Piegādes kartiņa
+
+# Robots: mājaslapas piegādes kartiņu (cena, "bez maksas no", svars, dienas) atjauno no Shopify piegādes iestatījumiem.
+# Kā tas strādā – README sadaļa "Piegādes kartiņa mājaslapā (robots)". Kods: delivery-card.mjs.
+on:
+  schedule:
+    # Katru rītu 05:41 UTC = 07:41 Rīgā ziemā (vasarā 08:41). Minūte :41 – ne pilnā stundā (tad GitHub mazāk kavē).
+    - cron: '41 5 * * *'
+  workflow_dispatch: # poga: Actions → Piegādes kartiņa → Run workflow
+    inputs:
+      darbiba:
+        description: 'Ko darīt'
+        type: choice
+        options:
+          - atjaunot kartiņu
+          - tikai parādīt (sausais tests)
+        default: atjaunot kartiņu
+  pull_request: # koda izmaiņām – tikai sausais tests (kartiņā nekas netiek mainīts)
+    paths:
+      - delivery-card.mjs
+      - shipping.mjs
+      - generate.mjs
+      - test/test-delivery-card.mjs
+      - .github/workflows/piegade-kartite.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: piegade-kartite
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Pārbaudes
+        run: node test/test-delivery-card.mjs && node test/test-shipping.mjs > /dev/null
+      - name: Piegādes kartiņa (rezultāts – šī darba lapā, sadaļā Summary)
+        env:
+          SHOPIFY_STORE: sarlotesaudumi.myshopify.com
+          SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
+          SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
+          # Raksta tikai rīta darbs un poga ar "atjaunot kartiņu"; koda izmaiņu pārbaude (pull request) – tikai parāda.
+          APPLY: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.darbiba == 'atjaunot kartiņu')) && '1' || '0' }}
+        run: node delivery-card.mjs

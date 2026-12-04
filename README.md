@@ -220,19 +220,19 @@ Tas pats kods kā Igaunijai un Lietuvai, atšķirības:
 | teksti un cena | no `https://charlottesfabric.com/products.json?country=AT` (u.c.) – angliski, tieši tās valsts cena EUR (pārbauda, ka veikals rāda EUR) |
 | `g:link` | `https://charlottesfabric.com/products/...?country=AT` (variantiem `?variant=…&country=AT`) – lapā tā pati cena kā failā |
 | `g:id`, `g:item_group_id` | ar valsts kodu: `shopify_AT_{produkts}_{variants}` (kā Shopify Google lietotne), lai viena konta 8 datu avoti preces nesajauktu |
-| `g:shipping` | Shopify General profile (04.12.2026, sakrīt ar /pages/delivery): kurjers līdz 3 kg / virs 3 kg; DPD pakomāts līdz 30 kg (ne "tikai kurjers") – tikai Beļģijā 22,90, Nīderlandē 22,90, Īrijā 39,90, Spānijā 38,90 €. Apstrāde 0–1 darba diena; ceļā pavadītais laiks – kad būs apstiprināts (DPD to nepublicē) |
+| `g:shipping` | Shopify General profile (04.12.2026, sakrīt ar /pages/delivery): kurjers līdz 3 kg / virs 3 kg; DPD pakomāts līdz 30 kg (ne "tikai kurjers") – tikai Beļģijā 22,90, Nīderlandē 22,90, Īrijā 39,90, Spānijā 38,90 €. Apstrāde 0–1 darba diena; ceļā – DPD Classic laiks no Cēsīm pēc DPD "Lead time calculator" (04.12.2026, indikatīvs) |
 | `g:return_policy_label` | metrā tirgotajām `cut-to-length` (Merchant Center izņēmums: atpakaļ tikai bojātas, maiņa nav) |
 
-| Valsts | Kurjers līdz 3 kg | Kurjers virs 3 kg | DPD pakomāts |
-|---|---|---|---|
-| Austrija (AT) | 17,90 € | 28,90 € | – (lapā minēts 19,99 €, Shopify nav) |
-| Beļģija (BE) | 14,90 € | 19,90 € | 22,90 € |
-| Nīderlande (NL) | 15,90 € | 29,90 € | 22,90 € |
-| Īrija (IE) | 25,90 € | 53,90 € | 39,90 € |
-| Itālija (IT) | 20,90 € | 23,90 € | – |
-| Spānija (ES) | 44,90 € | 60,90 € | 38,90 € |
-| Slovākija (SK) | 22,90 € | 40,90 € | – |
-| Grieķija (GR) | 29,90 € | 56,90 € | – |
+| Valsts | Kurjers līdz 3 kg | Kurjers virs 3 kg | DPD pakomāts | Ceļā (darba dienas) |
+|---|---|---|---|---|
+| Austrija (AT) | 17,90 € | 28,90 € | – (lapā minēts 19,99 €, Shopify nav) | 3–5 |
+| Beļģija (BE) | 14,90 € | 19,90 € | 22,90 € | 5 |
+| Nīderlande (NL) | 15,90 € | 29,90 € | 22,90 € | 4 |
+| Īrija (IE) | 25,90 € | 53,90 € | 39,90 € | 5 |
+| Itālija (IT) | 20,90 € | 23,90 € | – | 5–6 |
+| Spānija (ES) | 44,90 € | 60,90 € | 38,90 € | 5–6 |
+| Slovākija (SK) | 22,90 € | 40,90 € | – | 4–5 |
+| Grieķija (GR) | 29,90 € | 56,90 € | – | 8–11 |
 
 Ja Shopify piegādes cenas mainās – jāmaina arī `CONFIG.googleMarkets.com.countries`. Pārbaudes darbs pēc izvietošanas
 katram .com failam pārbauda, ka visās saitēs ir tās valsts `country=XX` un visi ID sākas ar `shopify_XX_`.

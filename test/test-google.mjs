@@ -355,7 +355,7 @@ assert.equal(ee.stats.typeNotTranslated, 0);
     assert.ok(r.val('id').startsWith('shopify_AT_'), 'ID ar valsts kodu – viena konta datu avoti nesajaucas');
     assert.match(r.val('price'), /^\d+\.\d{2} EUR$/);
     assert.ok(!r.body.includes('Omniva') && !r.body.includes('DPD'), 'Austrijā pakomāta nav');
-    assert.ok(!r.body.includes('transit_time'), 'ceļā laiks vēl nav apstiprināts');
+    assert.ok(r.body.includes('<g:min_transit_time>3</g:min_transit_time><g:max_transit_time>5</g:max_transit_time>'), 'AT ceļā 3–5 (DPD)');
     assert.equal((r.body.match(/<g:shipping>/g) || []).length, 1, 'viens piegādes veids – kurjers');
   }
   const ca = rows.find((r) => r.val('link').includes('/products/cotton-fabric-beige-checks'));
@@ -364,7 +364,8 @@ assert.equal(ee.stats.typeNotTranslated, 0);
   assert.equal(ca.val('price'), '0.47 EUR', 'Austrijas cena no veikala ?country=AT');
   assert.equal(ca.val('return_policy_label'), 'cut-to-length', 'metrā – atgriešanas izņēmums');
   assert.ok(ca.body.includes('<g:shipping><g:country>AT</g:country><g:service>Courier</g:service><g:price>17.90 EUR</g:price>'
-    + '<g:min_handling_time>0</g:min_handling_time><g:max_handling_time>1</g:max_handling_time></g:shipping>'));
+    + '<g:min_handling_time>0</g:min_handling_time><g:max_handling_time>1</g:max_handling_time>'
+    + '<g:min_transit_time>3</g:min_transit_time><g:max_transit_time>5</g:max_transit_time></g:shipping>'));
   const cp = rows.find((r) => r.val('id') === `shopify_AT_${pid(drops)}_${vid(drops, 0)}`);
   assert.equal(cp.val('link'), `https://charlottesfabric.com/products/drops-air-yarn?variant=${vid(drops, 0)}&amp;country=AT`, 'XML: & → &amp;');
   assert.equal(cp.val('item_group_id'), `shopify_AT_${pid(drops)}`);
@@ -378,6 +379,7 @@ assert.equal(ee.stats.typeNotTranslated, 0);
   const bc = brow('cotton-fabric-beige-checks');
   assert.ok(bc.body.includes('<g:country>BE</g:country><g:service>DPD parcel locker</g:service><g:price>22.90 EUR</g:price>'));
   assert.ok(bc.body.includes('<g:country>BE</g:country><g:service>Courier</g:service><g:price>14.90 EUR</g:price>'));
+  assert.ok(bc.body.includes('<g:min_transit_time>5</g:min_transit_time><g:max_transit_time>5</g:max_transit_time>'), 'BE ceļā 5 (DPD)');
   assert.equal(bc.val('link'), 'https://charlottesfabric.com/products/cotton-fabric-beige-checks?country=BE');
   assert.equal(bc.val('id'), `shopify_BE_${pid(audums)}_${vid(audums)}`);
   const bd = brow('dressmakers-dummy');
@@ -391,6 +393,8 @@ assert.equal(ee.stats.typeNotTranslated, 0);
     const rr = parse(r.xml);
     assert.ok(rr.length >= 4 && rr.every((x) => x.val('id').startsWith(`shopify_${mk.country}_`) && x.val('link').endsWith(`country=${mk.country}`)));
     assert.ok(rr.every((x) => x.body.includes(`<g:country>${mk.country}</g:country><g:service>Courier</g:service>`)));
+    const [t0, t1] = CONFIG.googleMarkets.com.countries[mk.country].transit;
+    assert.ok(t0 >= 1 && t1 >= t0 && rr.every((x) => x.body.includes(`<g:min_transit_time>${t0}</g:min_transit_time><g:max_transit_time>${t1}</g:max_transit_time>`)), `${mk.country} ceļā laiks`);
   }
   // EE/LT nav mainījušies: bez ?country, ID shopify_ZZ_, ceļā laiks 3–4
   assert.ok(!ee.xml.includes('country=') && ee.xml.includes('<g:min_transit_time>3</g:min_transit_time>'));

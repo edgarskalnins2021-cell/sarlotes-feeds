@@ -429,23 +429,26 @@ export const CONFIG = {
     // ar ?country=XX dod tieši tās valsts cenu; saitē tas pats ?country=XX, lai Google lapā redz to pašu cenu.
     // Piegāde – Shopify General profile (04.12.2026, sakrīt ar /pages/delivery): kurjers līdz 3 kg / virs 3 kg; DPD
     // pakomāts līdz 30 kg – tikai kur tas ir Shopify (Austrijai lapā minēts pakomāts 19,99 €, bet Shopify tā nav).
-    // Ja Shopify piegādes cenas mainās – jāmaina arī šeit. Ceļā pavadītais laiks vēl nav zināms (DPD nepublicē) –
-    // failā tikai apstrādes laiks (nosūta tajā pašā vai nākamajā darba dienā), ceļā – kad Edgars apstiprinās.
+    // Ja Shopify piegādes cenas mainās – jāmaina arī šeit. Apstrāde 0–1 darba diena (nosūta tajā pašā vai nākamajā
+    // darba dienā). Ceļā – DPD Classic laiks no Cēsīm (LV-4101) pēc DPD Latvija "Lead time calculator" (04.12.2026,
+    // indikatīvs, darba dienas; vairākas pilsētas katrā valstī, piem. AT: Grāca 3, Vīne un Insbruka 5; GR: Saloniki 8,
+    // Atēnas 9, Patras 10, Hērakleja 11).
     com: {
       shopUrl: 'https://charlottesfabric.com', pathPrefix: '', storeName: "Charlotte's Fabric",
       returnPolicyLabelCut: 'cut-to-length',
       courierService: 'Courier', lockerService: 'DPD parcel locker', heavyGrams: 3000, lockerMaxGrams: 30000,
-      handling: [0, 1], transit: null,
-      // valsts → { label – ģenitīvs izlaišanas iemesliem, courier: [līdz 3 kg, virs 3 kg], locker – DPD pakomāts (ja ir) }
+      handling: [0, 1],
+      // valsts → { label – ģenitīvs izlaišanas iemesliem, courier: [līdz 3 kg, virs 3 kg], locker – DPD pakomāts (ja ir),
+      //   transit – ceļā [min, max] darba dienas }
       countries: {
-        AT: { label: 'Austrijas', courier: [17.9, 28.9] },
-        BE: { label: 'Beļģijas', courier: [14.9, 19.9], locker: 22.9 },
-        NL: { label: 'Nīderlandes', courier: [15.9, 29.9], locker: 22.9 },
-        IE: { label: 'Īrijas', courier: [25.9, 53.9], locker: 39.9 },
-        IT: { label: 'Itālijas', courier: [20.9, 23.9] },
-        ES: { label: 'Spānijas', courier: [44.9, 60.9], locker: 38.9 },
-        SK: { label: 'Slovākijas', courier: [22.9, 40.9] },
-        GR: { label: 'Grieķijas', courier: [29.9, 56.9] },
+        AT: { label: 'Austrijas', courier: [17.9, 28.9], transit: [3, 5] },
+        BE: { label: 'Beļģijas', courier: [14.9, 19.9], locker: 22.9, transit: [5, 5] },
+        NL: { label: 'Nīderlandes', courier: [15.9, 29.9], locker: 22.9, transit: [4, 4] },
+        IE: { label: 'Īrijas', courier: [25.9, 53.9], locker: 39.9, transit: [5, 5] },
+        IT: { label: 'Itālijas', courier: [20.9, 23.9], transit: [5, 6] },
+        ES: { label: 'Spānijas', courier: [44.9, 60.9], locker: 38.9, transit: [5, 6] },
+        SK: { label: 'Slovākijas', courier: [22.9, 40.9], transit: [4, 5] },
+        GR: { label: 'Grieķijas', courier: [29.9, 56.9], transit: [8, 11] },
       },
     },
     // Kopīgie iestatījumi visām valstīm (EE, LT, .com)
@@ -1354,7 +1357,7 @@ export function comMarkets(cfg = CONFIG) {
     shipping: {
       courier: { service: c.courierService, price: x.courier[0], heavy: x.courier[1], heavyGrams: c.heavyGrams },
       locker: x.locker ? { service: c.lockerService, price: x.locker, maxGrams: c.lockerMaxGrams } : null,
-      handling: c.handling, transit: c.transit,
+      handling: c.handling, transit: x.transit ?? null,
     },
   }));
 }
@@ -1388,7 +1391,7 @@ export function toGoogleXml(items, store = new Map(), cfg = CONFIG, market = nul
       '<description>Šarlotes audumi - audumi, dzija un šūšanas piederumi (Latvija, latviešu valodā)</description>');
   }
   const tag = (name, val) => (val === '' || val == null ? null : `<g:${name}>${escapeXml(val)}</g:${name}>`);
-  // Apstrādes un ceļā pavadītais laiks – tikai ja zināms (.com valstīm ceļā laiks vēl nav – transit: null).
+  // Apstrādes un ceļā pavadītais laiks – tikai ja zināms (handling / transit var būt null).
   const shippingTag = (country, service, price, s) => `<g:shipping><g:country>${country}</g:country><g:service>${escapeXml(service)}</g:service>`
     + `<g:price>${money(price)} EUR</g:price>`
     + (s.handling ? `<g:min_handling_time>${s.handling[0]}</g:min_handling_time><g:max_handling_time>${s.handling[1]}</g:max_handling_time>` : '')

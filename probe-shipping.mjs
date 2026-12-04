@@ -28,27 +28,33 @@ const unstable = (zf, mf) => `query($after: String) { deliveryProfiles(first: 3)
       ... on DeliveryRateDefinition { id price { amount currencyCode } minTransitTime maxTransitTime conditions { subject min { ${W} } max { ${W} } } }
       ... on DeliveryParticipant { id carrierService { name } } } } } }
     freeConditions { subject min { ${W} } max { ${W} } } } } } } } } } }`;
-for (const [zf, mf] of [[50, 20], [10, 15], [3, 10]]) {
-  const b = await gql('unstable', unstable(zf, mf));
-  const zones = b.json?.data?.deliveryProfiles?.nodes?.flatMap((p) => p.profileLocationGroups.flatMap((g) => g.locationGroupZones.nodes)) || [];
-  note(`unstable zonas ${zf} metodes ${mf}`, `HTTP ${b.status}; kļūdas ${JSON.stringify(b.json?.errors || null).slice(0, 900)}; zonas ${zones.length}; izmaksas ${JSON.stringify(b.json?.extensions?.cost || null)}`);
-  if (!zones.length) continue;
-  const lines = [];
-  for (const z of zones) {
-    const cc = z.zone.countries.map((c) => c.code.countryCode).join(',');
-    if (!/^(AT|BE|GR|LV|EE|IE|ES)$/.test(cc)) continue;
-    for (const m of z.methodDefinitions.nodes) {
-      for (const g of m.rateGroups.nodes) for (const r of g.rateProviders.nodes) {
-        if (r.__typename !== 'DeliveryRateDefinition') { lines.push(`${cc} | ${m.name} | ${r.__typename} ${r.carrierService?.name || ''}`); continue; }
-        const cond = r.conditions.map((c) => `${c.subject} ${c.min?.value ?? c.min?.amount ?? ''}-${c.max?.value ?? c.max?.amount ?? ''}`).join(' ');
-        lines.push(`${cc} | ${m.name.slice(0, 40)} | ${r.price.amount} | ${cond} | dienas ${r.minTransitTime == null ? '-' : r.minTransitTime / 86400}–${r.maxTransitTime == null ? '-' : r.maxTransitTime / 86400}`);
-      }
-      if (m.freeConditions?.length) lines.push(`${cc} | ${m.name.slice(0, 40)} | BEZ MAKSAS: ${JSON.stringify(m.freeConditions)}`);
-    }
-  }
-  note('Piegāde ar dienām (paraugs)', lines.join('\n'));
-  const all = zones.flatMap((z) => z.methodDefinitions.nodes.flatMap((m) => m.rateGroups.nodes.flatMap((g) => g.rateProviders.nodes)));
-  const withDays = all.filter((r) => r.minTransitTime != null || r.maxTransitTime != null).length;
-  note('Kopsavilkums', `cenas ${all.length}, ar dienām ${withDays}, lapas vēl: ${b.json?.data?.deliveryProfiles?.nodes?.[0]?.profileLocationGroups?.[0]?.locationGroupZones?.pageInfo?.hasNextPage}`);
-  break;
+const zones = [];
+let after = null;
+for (let page = 0; page < 40; page++) {
+  const b = await gql('unstable', unstable(2, 10).replace('rateGroups(first: 5)', 'rateGroups(first: 3)').replace('rateProviders(first: 10)', 'rateProviders(first: 6)'), { after });
+  if (b.json?.errors) { note('unstable kļūda', JSON.stringify(b.json.errors).slice(0, 900)); break; }
+  const lg = b.json.data.deliveryProfiles.nodes.flatMap((p) => p.profileLocationGroups);
+  for (const g of lg) zones.push(...g.locationGroupZones.nodes);
+  const pi = lg[0]?.locationGroupZones?.pageInfo;
+  if (page === 0) note('unstable izmaksas', JSON.stringify(b.json?.extensions?.cost || null));
+  if (!pi?.hasNextPage) break;
+  after = pi.endCursor;
+  await new Promise((r) => setTimeout(r, 400));
 }
+const lines = [];
+for (const z of zones) {
+  const cc = z.zone.countries.map((c) => c.code.countryCode).join(',');
+  if (!/^(AT|BE|GR|LV|EE|IE|ES|NL|IT|SK)$/.test(cc)) continue;
+  for (const m of z.methodDefinitions.nodes) {
+    for (const g of m.rateGroups.nodes) for (const r of g.rateProviders.nodes) {
+      if (r.__typename !== 'DeliveryRateDefinition') { lines.push(`${cc} | ${m.name} | ${r.__typename} ${r.carrierService?.name || ''}`); continue; }
+      const cond = r.conditions.map((c) => `${c.subject} ${c.min?.value ?? c.min?.amount ?? ''}-${c.max?.value ?? c.max?.amount ?? ''}`).join(' ');
+      lines.push(`${cc} | ${m.name.slice(0, 34)} | ${r.price.amount} | ${cond} | dienas ${r.minTransitTime == null ? '-' : r.minTransitTime / 86400}–${r.maxTransitTime == null ? '-' : r.maxTransitTime / 86400}`);
+    }
+    if (m.freeConditions?.length) lines.push(`${cc} | ${m.name.slice(0, 34)} | BEZ MAKSAS: ${JSON.stringify(m.freeConditions)}`);
+  }
+}
+note('Piegāde ar dienām (paraugs)', lines.join('\n'));
+const all = zones.flatMap((z) => z.methodDefinitions.nodes.flatMap((m) => m.rateGroups.nodes.flatMap((g) => g.rateProviders.nodes)));
+const withDays = all.filter((r) => r.minTransitTime != null || r.maxTransitTime != null).length;
+note('Kopsavilkums', `zonas ${zones.length}, metodes ${zones.reduce((s, z) => s + z.methodDefinitions.nodes.length, 0)}, cenas ${all.length}, ar dienām ${withDays}`);

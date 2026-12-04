@@ -1,7 +1,8 @@
 // Ģenerē public/salidzini.xml, kurpirkt.xml, ceno.xml, cenueksperts.xml (Latvija), hindee.xml (Igaunija),
 // kaina24.xml (Lietuva), google-lv.xml.gz (Google Merchant Center, latviski) un google-ee-en.xml.gz / google-lt-en.xml.gz
-// (Google Merchant Center Igaunijai un Lietuvai, angliski; saspiesti .gz) un google-ads-custom-lv.csv (Google Ads
-// dinamiskā remarketinga plūsma "Pielāgoti" / Custom, latviski).
+// (Google Merchant Center Igaunijai un Lietuvai, angliski; saspiesti .gz), google-com-at.xml.gz u.c. (charlottesfabric.com,
+// 8 valstis, katrai sava cena) un google-ads-custom-lv.csv (Google Ads dinamiskā remarketinga plūsma "Pielāgoti" / Custom,
+// latviski).
 //
 // Datu avots:
 //  - ja ir iestatīti SHOPIFY_CLIENT_ID un SHOPIFY_CLIENT_SECRET → Shopify Admin API (pilni dati:
@@ -9,7 +10,8 @@
 //  - citādi → veikala publiskais /products.json (bez atlikuma skaita un EAN).
 //
 // Igaunijas un Lietuvas teksti un cenas – no valsts veikala publiskā /products.json (sharlottekangad.ee,
-// sarlotesaudiniai.lt). Google failam pilnais apraksts, attēli un variantu opcijas – no sarlotesaudumi.lv/products.json.
+// sarlotesaudiniai.lt); .com valstīm – charlottesfabric.com/products.json?country=XX (katrai valstij sava cena).
+// Google failam pilnais apraksts, attēli un variantu opcijas – no sarlotesaudumi.lv/products.json.
 //
 // Palaišana: node generate.mjs   (Node 20+, bez papildu bibliotēkām)
 
@@ -17,7 +19,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { CONFIG, buildItems, toXml, toKurpirktXml, kurpirktCombinedItems, toCenoXml, toCenuekspertsXml, toHindeeXml, toKaina24Xml,
-  toGoogleXml, toGoogleAdsCustomCsv, validateGoogleAdsCustomCsv, parseCsv, htmlToPlain, BALTIC_LETTERS } from './feed-core.mjs';
+  toGoogleXml, toGoogleAdsCustomCsv, validateGoogleAdsCustomCsv, parseCsv, htmlToPlain, BALTIC_LETTERS, comMarkets } from './feed-core.mjs';
 
 const STORE = process.env.SHOPIFY_STORE || 'sarlotesaudumi.myshopify.com';
 const API_VERSION = process.env.SHOPIFY_API_VERSION || '2026-10';
@@ -256,11 +258,12 @@ export function normalizeEe(list) {
 export const normalizeStore = normalizeEe;
 
 // prefix – valodas ceļš (piem. '/en'); ja veikals pāradresē uz citu domēnu vai prom no šī ceļa – kļūda.
-async function fetchStoreRaw(shopUrl, lang, prefix = '') {
+// query – papildu parametri (charlottesfabric.com: 'country=AT' → Austrijas cenas).
+async function fetchStoreRaw(shopUrl, lang, prefix = '', query = '') {
   const host = new URL(shopUrl).hostname;
   const all = [];
   for (let page = 1; page <= 200; page++) {
-    const res = await fetchRetry(`${shopUrl}${prefix}/products.json?limit=250&page=${page}`, {
+    const res = await fetchRetry(`${shopUrl}${prefix}/products.json?limit=250&page=${page}${query ? `&${query}` : ''}`, {
       headers: { 'User-Agent': 'sarlotes-salidzini-feed/1.0', 'Accept-Language': lang },
     });
     if (!res.ok) throw new Error(`${host}${prefix}/products.json lapa ${page}: ${res.status}`);
@@ -348,10 +351,19 @@ async function buildGoogle(items, prev) {
 // aizdomīgs (maz preču, teksti nav angliski) – paliek iepriekšējā versija; ja tādas nav – fails šoreiz netiek izveidots.
 async function buildGoogleMarket({ key, file, market }, items, prev) {
   try {
-    const list = await fetchStoreRaw(market.shopUrl, 'en', market.pathPrefix);
+    const list = await fetchStoreRaw(market.shopUrl, 'en', market.pathPrefix, market.query);
     const nonEnglish = list.filter((p) => BALTIC_LETTERS.test(p.title || '')).length;
     if (list.length && nonEnglish > list.length * CONFIG.googleMarkets.common.maxNonEnglishShare) {
       throw new Error(`${nonEnglish} no ${list.length} nosaukumiem nav angliski`);
+    }
+    // charlottesfabric.com (?country=XX): failā cenas ir EUR – pārbauda, ka veikals tai valstij tiešām rāda eiro
+    // (preces .json lapā ir price_currency; /products.json sarakstā valūtas nav).
+    if (market.query && list.length) {
+      const res = await fetchRetry(`${market.shopUrl}${market.pathPrefix}/products/${list[0].handle}.json?${market.query}`, {
+        headers: { 'User-Agent': 'sarlotes-salidzini-feed/1.0', 'Accept-Language': 'en' },
+      });
+      const cur = res.ok ? (await res.json())?.product?.variants?.[0]?.price_currency : null;
+      if (cur && cur !== 'EUR') throw new Error(`veikals ${market.country} rāda cenas ${cur}, nevis EUR`);
     }
     const r = toGoogleXml(items, normalizeGoogleStore(list), CONFIG, market);
     if (r.stats.items < 100) throw new Error(`aizdomīgi maz preču (${r.stats.items})`);
@@ -397,9 +409,12 @@ async function buildGoogleAdsCustom(items, prev) {
   }
 }
 
+// .com valstis: stats.json atslēga googleComAt, googleComBe … (comKey); viens fails un datu avots katrai valstij.
+export const comKey = (cc) => `googleCom${cc[0]}${cc.slice(1).toLowerCase()}`;
 const GOOGLE_MARKETS = [
   { key: 'googleEe', title: 'Google EE (EN)', market: CONFIG.googleMarkets.ee },
   { key: 'googleLt', title: 'Google LT (EN)', market: CONFIG.googleMarkets.lt },
+  ...comMarkets(CONFIG).map((mk) => ({ key: comKey(mk.country), title: `Google .com ${mk.country}`, market: mk })),
 ].map((f) => ({ ...f, file: f.market.file, gzip: true }));
 
 // Ārvalstu fails (hindee.xml, kaina24.xml): ja neizdodas (veikals neatbild, aizdomīgi maz preču, nosaukumi
@@ -469,7 +484,8 @@ async function main() {
   for (const f of FOREIGN) foreign.push({ ...f, result: await buildForeign(f, items, prev) });
   // Google Merchant Center (latviski) – tāds pats ieraksts kā ārvalstu failiem (fails, saite, skaits).
   foreign.push({ key: 'google', file: 'google-lv.xml.gz', title: 'Google', gzip: true, result: await buildGoogle(items, prev) });
-  // Google Merchant Center Igaunijai un Lietuvai (angliski, katrai savs konts un domēns).
+  // Google Merchant Center Igaunijai un Lietuvai (angliski, katrai savs konts un domēns) un charlottesfabric.com
+  // valstīm (viens konts, katrai valstij savs fails ar savu cenu).
   for (const f of GOOGLE_MARKETS) foreign.push({ ...f, result: await buildGoogleMarket(f, items, prev) });
   // Google Ads dinamiskā remarketinga plūsma "Pielāgoti" (Custom), latviski – tie paši ieraksti kā google-lv.xml.
   foreign.push({ key: 'googleAdsCustom', file: CONFIG.googleAdsCustom.file, title: 'Google Ads Custom',

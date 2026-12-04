@@ -422,7 +422,33 @@ export const CONFIG = {
       // Merchant Center LT kontā tam ir atgriešanas izņēmums ar šo etiķeti (tikai bojātas preces, maiņa nav).
       returnPolicyLabelCut: 'cut-to-length',
     },
-    // Kopīgie iestatījumi abām valstīm
+    // charlottesfabric.com – starptautiskais domēns angliski, viens Merchant Center konts "Charlotte's Fabric" (548792647,
+    // pārveidots 04.12.2026) ar 8 valstīm (Edgars 04.12.2026: 8, nevis 9 – rezerve līdz 150 000 preču limitam; Portugāle –
+    // rezervē, tur dārgākā piegāde). Katrai valstij savs fails un datu avots (comMarkets), jo cena katrā valstī cita
+    // (Shopify tirgus "Eiropa": uzcenojums + tās valsts PVN, piem. 9,40 € Austrijā, 9,63 € Īrijā). Veikala /products.json
+    // ar ?country=XX dod tieši tās valsts cenu; saitē tas pats ?country=XX, lai Google lapā redz to pašu cenu.
+    // Piegāde – Shopify General profile (04.12.2026, sakrīt ar /pages/delivery): kurjers līdz 3 kg / virs 3 kg; DPD
+    // pakomāts līdz 30 kg – tikai kur tas ir Shopify (Austrijai lapā minēts pakomāts 19,99 €, bet Shopify tā nav).
+    // Ja Shopify piegādes cenas mainās – jāmaina arī šeit. Ceļā pavadītais laiks vēl nav zināms (DPD nepublicē) –
+    // failā tikai apstrādes laiks (nosūta tajā pašā vai nākamajā darba dienā), ceļā – kad Edgars apstiprinās.
+    com: {
+      shopUrl: 'https://charlottesfabric.com', pathPrefix: '', storeName: "Charlotte's Fabric",
+      returnPolicyLabelCut: 'cut-to-length',
+      courierService: 'Courier', lockerService: 'DPD parcel locker', heavyGrams: 3000, lockerMaxGrams: 30000,
+      handling: [0, 1], transit: null,
+      // valsts → { label – ģenitīvs izlaišanas iemesliem, courier: [līdz 3 kg, virs 3 kg], locker – DPD pakomāts (ja ir) }
+      countries: {
+        AT: { label: 'Austrijas', courier: [17.9, 28.9] },
+        BE: { label: 'Beļģijas', courier: [14.9, 19.9], locker: 22.9 },
+        NL: { label: 'Nīderlandes', courier: [15.9, 29.9], locker: 22.9 },
+        IE: { label: 'Īrijas', courier: [25.9, 53.9], locker: 39.9 },
+        IT: { label: 'Itālijas', courier: [20.9, 23.9] },
+        ES: { label: 'Spānijas', courier: [44.9, 60.9], locker: 38.9 },
+        SK: { label: 'Slovākijas', courier: [22.9, 40.9] },
+        GR: { label: 'Grieķijas', courier: [29.9, 56.9] },
+      },
+    },
+    // Kopīgie iestatījumi visām valstīm (EE, LT, .com)
     common: {
       // "last piece 50cm" (= "pēdējais gabaliņš") → "piece 50 cm" (kā LV failos; Google: bez steidzinoša teksta)
       nameFixes: [
@@ -1315,13 +1341,33 @@ const normCmp = (s) => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,
 export const BALTIC_LETTERS = /[āčēģīķļņšūžõäöüąęėįų]/i;
 
 /**
+ * charlottesfabric.com valstis (CONFIG.googleMarkets.com) → toGoogleXml "market" ieraksti, viens katrai valstij:
+ * fails google-com-at.xml.gz u.c.; query – veikala JSON un saišu parametrs (?country=AT); idPrefix – ID ar valsts kodu
+ * (shopify_AT_…, kā Shopify Google lietotne), lai viena konta datu avoti preces nesajauc; piegāde pēc svara.
+ */
+export function comMarkets(cfg = CONFIG) {
+  const c = cfg.googleMarkets.com;
+  return Object.entries(c.countries).map(([cc, x]) => ({
+    file: `google-com-${cc.toLowerCase()}.xml.gz`, shopUrl: c.shopUrl, pathPrefix: c.pathPrefix, country: cc,
+    countryLabel: x.label, storeName: c.storeName, returnPolicyLabelCut: c.returnPolicyLabelCut,
+    query: `country=${cc}`, idPrefix: `shopify_${cc}_`,
+    shipping: {
+      courier: { service: c.courierService, price: x.courier[0], heavy: x.courier[1], heavyGrams: c.heavyGrams },
+      locker: x.locker ? { service: c.lockerService, price: x.locker, maxGrams: c.lockerMaxGrams } : null,
+      handling: c.handling, transit: c.transit,
+    },
+  }));
+}
+
+/**
  * Google Merchant Center XML (RSS 2.0, g: lauki) no buildItems ierakstiem.
  * store – Map(varianta ID → { productId, handle, title, variantTitle, productType, price, description,
  *   images: [{ src, variantIds[] }], options: [{ name, value }] }) no veikala /products.json.
  * Bez market – Latvija latviski (google-lv.xml): saites, cena, nosaukums – no Shopify Admin; no store tikai pilns
  *   apraksts, papildu attēli un variantu opcijas (ja preces tur nav – Admin apraksts līdz 600 zīmēm).
- * Ar market (CONFIG.googleMarkets.ee / .lt) – citas valsts domēns angliski: saite, nosaukums, apraksts, cena un tips –
- *   no tās valsts veikala /en/products.json (store); prece bez angliskā nosaukuma netiek iekļauta; piegāde katrai precei.
+ * Ar market (CONFIG.googleMarkets.ee / .lt vai viens no comMarkets()) – citas valsts domēns angliski: saite, nosaukums,
+ *   apraksts, cena un tips – no tās valsts veikala /en/products.json vai charlottesfabric.com/products.json?country=XX
+ *   (store); prece bez angliskā nosaukuma netiek iekļauta; piegāde katrai precei.
  * Atgriež { xml, stats }.
  */
 export function toGoogleXml(items, store = new Map(), cfg = CONFIG, market = null) {
@@ -1342,10 +1388,13 @@ export function toGoogleXml(items, store = new Map(), cfg = CONFIG, market = nul
       '<description>Šarlotes audumi - audumi, dzija un šūšanas piederumi (Latvija, latviešu valodā)</description>');
   }
   const tag = (name, val) => (val === '' || val == null ? null : `<g:${name}>${escapeXml(val)}</g:${name}>`);
+  // Apstrādes un ceļā pavadītais laiks – tikai ja zināms (.com valstīm ceļā laiks vēl nav – transit: null).
   const shippingTag = (country, service, price, s) => `<g:shipping><g:country>${country}</g:country><g:service>${escapeXml(service)}</g:service>`
-    + `<g:price>${money(price)} EUR</g:price><g:min_handling_time>${s.handling[0]}</g:min_handling_time>`
-    + `<g:max_handling_time>${s.handling[1]}</g:max_handling_time><g:min_transit_time>${s.transit[0]}</g:min_transit_time>`
-    + `<g:max_transit_time>${s.transit[1]}</g:max_transit_time></g:shipping>`;
+    + `<g:price>${money(price)} EUR</g:price>`
+    + (s.handling ? `<g:min_handling_time>${s.handling[0]}</g:min_handling_time><g:max_handling_time>${s.handling[1]}</g:max_handling_time>` : '')
+    + (s.transit ? `<g:min_transit_time>${s.transit[0]}</g:min_transit_time><g:max_transit_time>${s.transit[1]}</g:max_transit_time>` : '')
+    + '</g:shipping>';
+  const idPrefix = m?.idPrefix ?? g.idPrefix;
 
   for (const it of items) {
     if (it.used === '1') { skip('ar defektu / demo / lietota'); continue; }
@@ -1361,9 +1410,11 @@ export function toGoogleXml(items, store = new Map(), cfg = CONFIG, market = nul
     }
     const productId = it._productId || e?.productId || '';
     if (!productId) { skip('nav produkta ID'); continue; }
-    const id = `${g.idPrefix}${productId}_${it._variantId}`;
+    const id = `${idPrefix}${productId}_${it._variantId}`;
     const multi = (it._variantCount ?? 1) > 1 || String(it.link).includes('?variant=');
-    const link = m ? cut(`${m.shopUrl}${m.pathPrefix}/products/${e.handle}${multi ? `?variant=${it._variantId}` : ''}`, 500) : it.link;
+    // .com: saitē arī valsts (?country=AT), lai lapā būtu tās valsts cena (tā pati, kas failā)
+    const query = [multi ? `variant=${it._variantId}` : '', m?.query || ''].filter(Boolean).join('&');
+    const link = m ? cut(`${m.shopUrl}${m.pathPrefix}/products/${e.handle}${query ? `?${query}` : ''}`, 500) : it.link;
     if (seenIds.has(id)) { skip('dublikāts (ID)'); continue; }
     if (seenLinks.has(link)) { skip('dublikāts (saite)'); continue; }
     seenIds.add(id);
@@ -1414,7 +1465,8 @@ export function toGoogleXml(items, store = new Map(), cfg = CONFIG, market = nul
       extra.push(im.src);
     }
     // Piegāde. Latvija: failā tikai precēm, kurām pakomāts neder (tikai kurjers vai > 30 kg); pārējām – konta politika.
-    // Igaunija / Lietuva: katrai precei – pakomāts (ja der) un kurjers.
+    // Igaunija / Lietuva: katrai precei – pakomāts (ja der) un kurjers. .com valstis: kurjers pēc svara (līdz 3 kg /
+    // virs 3 kg, kā Shopify) un DPD pakomāts, ja tāds tajā valstī ir.
     // Apdrukas precēm (pēc pasūtījuma) apstrādes laikam pieskaita izgatavošanu (CONFIG.madeToOrder.productionDays).
     const pd = it._madeToOrder ? cfg.madeToOrder.productionDays : null;
     const hs = (s) => (pd ? { ...s, handling: [s.handling[0] + pd[0], s.handling[1] + pd[1]] } : s);
@@ -1422,8 +1474,9 @@ export function toGoogleXml(items, store = new Map(), cfg = CONFIG, market = nul
     let handling = null; // Latvija ar konta piegādes politiku: apstrādes laiks kā atsevišķs lauks
     if (m) {
       const s = hs(m.shipping);
-      if (!it._courierOnly && grams <= s.locker.maxGrams) ships.push(shippingTag(m.country, s.locker.service, s.locker.price, s));
-      ships.push(shippingTag(m.country, s.courier.service, s.courier.price, s));
+      if (s.locker && !it._courierOnly && grams <= s.locker.maxGrams) ships.push(shippingTag(m.country, s.locker.service, s.locker.price, s));
+      const heavy = s.courier.heavyGrams != null && grams > s.courier.heavyGrams;
+      ships.push(shippingTag(m.country, s.courier.service, heavy ? s.courier.heavy : s.courier.price, s));
     } else {
       const lockerOk = !it._courierOnly && grams <= (cfg.ceno.delivery.omniva?.maxGrams ?? 30000);
       const courier = cfg.ceno.delivery.courier;
@@ -1453,7 +1506,7 @@ export function toGoogleXml(items, store = new Map(), cfg = CONFIG, market = nul
       tag('brand', it.brand),
       tag('gtin', gtin),
       gtin ? null : tag('identifier_exists', 'no'),
-      multi ? tag('item_group_id', `${g.idPrefix}${productId}`) : null,
+      multi ? tag('item_group_id', `${idPrefix}${productId}`) : null,
       multi ? tag('item_group_title', groupTitle) : null,
       ...v.options.map((o) => `<g:variant_option><g:name>${escapeXml(o.name)}</g:name><g:value>${escapeXml(o.value)}</g:value></g:variant_option>`),
       tag('color', v.color),

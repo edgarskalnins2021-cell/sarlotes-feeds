@@ -1,6 +1,6 @@
-// Google Merchant Center (google-lv.xml, google-ee-en.xml, google-lt-en.xml) pārbaudes: node test/test-google.mjs
+// Google Merchant Center (google-lv.xml, google-ee-en.xml, google-lt-en.xml, google-com-XX.xml) pārbaudes: node test/test-google.mjs
 import assert from 'node:assert/strict';
-import { buildItems, toGoogleXml, googleGtin, googleColor, htmlToPlain, CONFIG } from '../feed-core.mjs';
+import { buildItems, toGoogleXml, googleGtin, googleColor, htmlToPlain, CONFIG, comMarkets } from '../feed-core.mjs';
 import { normalizeLvStore } from '../generate.mjs';
 
 let n = 1;
@@ -326,6 +326,74 @@ assert.equal(ee.stats.typeNotTranslated, 0);
     assert.ok(r.xml.includes('<g:title>Burda Easy 03/2025-DE</g:title>'));
     assert.equal(r.stats.skipped['nav iztulkots angliski'], 1, 'neiztulkotā gumija netiek likta');
   }
+}
+
+// ---------- charlottesfabric.com: 8 valstis, katrai savs fails ar savu cenu (Edgars 04.12.2026) ----------
+{
+  const com = comMarkets(CONFIG);
+  assert.deepEqual(com.map((x) => x.country), ['AT', 'BE', 'NL', 'IE', 'IT', 'ES', 'SK', 'GR'], '8 valstis, Portugāle – rezervē');
+  assert.deepEqual(com.map((x) => x.file), ['at', 'be', 'nl', 'ie', 'it', 'es', 'sk', 'gr'].map((c) => `google-com-${c}.xml.gz`));
+  assert.ok(com.every((x) => x.query === `country=${x.country}` && x.idPrefix === `shopify_${x.country}_`));
+  assert.ok(com.every((x) => x.shopUrl === 'https://charlottesfabric.com' && x.pathPrefix === '' && x.returnPolicyLabelCut === 'cut-to-length'));
+  const parse = (xmlText) => [...xmlText.matchAll(/<item>\n([\s\S]*?)\n<\/item>/g)].map((mm) => {
+    const body = mm[1];
+    const all = (t) => [...body.matchAll(new RegExp(`<g:${t}>([^<]*)</g:${t}>`, 'g'))].map((x) => x[1]);
+    return { body, all, val: (t) => all(t)[0] };
+  });
+  // Austrija: tikai kurjers (pakomāta Shopify nav), līdz 3 kg 17,90 €, virs 3 kg 28,90 €; cena – no veikala ?country=AT
+  const at = com.find((x) => x.country === 'AT');
+  const atJson = enJson.map((x) => (x.handle === 'cotton-fabric-beige-checks' ? { ...x, variants: [{ ...x.variants[0], price: '0.47' }] } : x));
+  const ra = toGoogleXml(items, normalizeLvStore(atJson), CONFIG, at);
+  assert.match(ra.xml, /<channel>\n<title>Charlotte(&apos;|')s Fabric<\/title>\n<link>https:\/\/charlottesfabric\.com<\/link>\n/);
+  assert.ok(ra.xml.includes('(AT, English)'));
+  const rows = parse(ra.xml);
+  assert.equal(rows.length, ra.stats.items);
+  assert.ok(rows.length >= 4);
+  for (const r of rows) {
+    assert.ok(r.val('link').startsWith('https://charlottesfabric.com/products/'));
+    assert.ok(r.val('link').endsWith('country=AT'), 'saitē valsts – lapā tā pati cena kā failā');
+    assert.ok(r.val('id').startsWith('shopify_AT_'), 'ID ar valsts kodu – viena konta datu avoti nesajaucas');
+    assert.match(r.val('price'), /^\d+\.\d{2} EUR$/);
+    assert.ok(!r.body.includes('Omniva') && !r.body.includes('DPD'), 'Austrijā pakomāta nav');
+    assert.ok(!r.body.includes('transit_time'), 'ceļā laiks vēl nav apstiprināts');
+    assert.equal((r.body.match(/<g:shipping>/g) || []).length, 1, 'viens piegādes veids – kurjers');
+  }
+  const ca = rows.find((r) => r.val('link').includes('/products/cotton-fabric-beige-checks'));
+  assert.equal(ca.val('link'), 'https://charlottesfabric.com/products/cotton-fabric-beige-checks?country=AT');
+  assert.equal(ca.val('id'), `shopify_AT_${pid(audums)}_${vid(audums)}`);
+  assert.equal(ca.val('price'), '0.47 EUR', 'Austrijas cena no veikala ?country=AT');
+  assert.equal(ca.val('return_policy_label'), 'cut-to-length', 'metrā – atgriešanas izņēmums');
+  assert.ok(ca.body.includes('<g:shipping><g:country>AT</g:country><g:service>Courier</g:service><g:price>17.90 EUR</g:price>'
+    + '<g:min_handling_time>0</g:min_handling_time><g:max_handling_time>1</g:max_handling_time></g:shipping>'));
+  const cp = rows.find((r) => r.val('id') === `shopify_AT_${pid(drops)}_${vid(drops, 0)}`);
+  assert.equal(cp.val('link'), `https://charlottesfabric.com/products/drops-air-yarn?variant=${vid(drops, 0)}&amp;country=AT`, 'XML: & → &amp;');
+  assert.equal(cp.val('item_group_id'), `shopify_AT_${pid(drops)}`);
+  assert.equal(cp.val('return_policy_label'), undefined, 'gabalos – bez izņēmuma');
+  assert.ok(rows.find((r) => r.val('link').includes('/products/dressmakers-dummy')).body.includes('<g:price>28.90 EUR</g:price>'), '4,5 kg – virs 3 kg');
+  assert.ok(rows.find((r) => r.val('link').includes('/products/fabric-roll')).body.includes('<g:price>28.90 EUR</g:price>'), '35 kg – virs 3 kg');
+  assert.ok(ra.stats.skipped['nav Austrijas veikalā'] >= 1);
+  // Beļģija: DPD pakomāts 22,90 € (līdz 30 kg, ne "tikai kurjers") + kurjers 14,90 € / virs 3 kg 19,90 €
+  const rb = toGoogleXml(items, normalizeLvStore(enJson), CONFIG, com.find((x) => x.country === 'BE'));
+  const brow = (h) => parse(rb.xml).find((r) => r.val('link').includes(`/products/${h}`));
+  const bc = brow('cotton-fabric-beige-checks');
+  assert.ok(bc.body.includes('<g:country>BE</g:country><g:service>DPD parcel locker</g:service><g:price>22.90 EUR</g:price>'));
+  assert.ok(bc.body.includes('<g:country>BE</g:country><g:service>Courier</g:service><g:price>14.90 EUR</g:price>'));
+  assert.equal(bc.val('link'), 'https://charlottesfabric.com/products/cotton-fabric-beige-checks?country=BE');
+  assert.equal(bc.val('id'), `shopify_BE_${pid(audums)}_${vid(audums)}`);
+  const bd = brow('dressmakers-dummy');
+  assert.ok(!bd.body.includes('DPD') && bd.body.includes('<g:price>19.90 EUR</g:price>'), 'tikai kurjers, virs 3 kg');
+  const br = brow('fabric-roll');
+  assert.ok(!br.body.includes('DPD') && br.body.includes('<g:price>19.90 EUR</g:price>'), '> 30 kg – bez pakomāta');
+  assert.ok(!rb.xml.includes('country=AT') && !rb.xml.includes('<g:country>AT</g:country>'));
+  // Visas 8 valstis: fails veidojas, ID un saites ar savu valsti, cenas EUR
+  for (const mk of com) {
+    const r = toGoogleXml(items, normalizeLvStore(enJson), CONFIG, mk);
+    const rr = parse(r.xml);
+    assert.ok(rr.length >= 4 && rr.every((x) => x.val('id').startsWith(`shopify_${mk.country}_`) && x.val('link').endsWith(`country=${mk.country}`)));
+    assert.ok(rr.every((x) => x.body.includes(`<g:country>${mk.country}</g:country><g:service>Courier</g:service>`)));
+  }
+  // EE/LT nav mainījušies: bez ?country, ID shopify_ZZ_, ceļā laiks 3–4
+  assert.ok(!ee.xml.includes('country=') && ee.xml.includes('<g:min_transit_time>3</g:min_transit_time>'));
 }
 
 console.log('Google pārbaudes izietas:', JSON.stringify(stats), '| EE:', JSON.stringify(ee.stats));

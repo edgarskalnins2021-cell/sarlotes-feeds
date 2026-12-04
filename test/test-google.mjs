@@ -335,7 +335,11 @@ assert.equal(ee.stats.typeNotTranslated, 0);
   assert.deepEqual(com.map((x) => x.country), ['AT', 'BE', 'NL', 'IE', 'IT', 'ES', 'SK', 'GR'], '8 valstis, Portugāle – rezervē');
   assert.deepEqual(com.map((x) => x.file), ['at', 'be', 'nl', 'ie', 'it', 'es', 'sk', 'gr'].map((c) => `google-com-${c}.xml.gz`));
   assert.ok(com.every((x) => x.query === `country=${x.country}` && x.idPrefix === `shopify_${x.country}_`));
-  assert.ok(com.every((x) => x.shopUrl === 'https://charlottesfabric.com' && x.pathPrefix === '' && x.returnPolicyLabelCut === 'cut-to-length'));
+  assert.ok(com.every((x) => x.shopUrl === 'https://charlottesfabric.com' && x.pathPrefix === ''));
+  // Atgriešanas izņēmuma etiķete: AT, BE, NL, IE, IT, ES – politika "Standard for Austria"; SK, GR – sava politika ar
+  // savu etiķeti (Merchant Center etiķete drīkst būt tikai vienai politikai)
+  assert.deepEqual(Object.fromEntries(com.map((x) => [x.country, x.returnPolicyLabelCut])), { AT: 'cut-to-length', BE: 'cut-to-length',
+    NL: 'cut-to-length', IE: 'cut-to-length', IT: 'cut-to-length', ES: 'cut-to-length', SK: 'cut-to-length-gr-sk', GR: 'cut-to-length-gr-sk' });
   const parse = (xmlText) => [...xmlText.matchAll(/<item>\n([\s\S]*?)\n<\/item>/g)].map((mm) => {
     const body = mm[1];
     const all = (t) => [...body.matchAll(new RegExp(`<g:${t}>([^<]*)</g:${t}>`, 'g'))].map((x) => x[1]);
@@ -392,6 +396,8 @@ assert.equal(ee.stats.typeNotTranslated, 0);
     const rr = parse(r.xml);
     assert.ok(rr.length >= 4 && rr.every((x) => x.val('id').startsWith(`shopify_${mk.country}_`) && x.val('link').endsWith(`country=${mk.country}`)));
     assert.ok(rr.every((x) => x.body.includes(`<g:country>${mk.country}</g:country><g:service>Courier</g:service>`)));
+    const cut = rr.find((x) => x.val('link').includes('/products/cotton-fabric-beige-checks'));
+    assert.equal(cut.val('return_policy_label'), mk.returnPolicyLabelCut, `${mk.country}: metrā – savas politikas izņēmums`);
   }
   // EE/LT nav mainījušies: bez ?country, ID shopify_ZZ_, ceļā laiks 3–4
   assert.ok(!ee.xml.includes('country=') && ee.xml.includes('<g:min_transit_time>3</g:min_transit_time>'));

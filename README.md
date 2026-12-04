@@ -223,7 +223,7 @@ Tas pats kods kā Igaunijai un Lietuvai, atšķirības:
 | `g:link` | `https://charlottesfabric.com/products/...?country=AT` (variantiem `?variant=…&country=AT`) – lapā tā pati cena kā failā |
 | `g:id`, `g:item_group_id` | ar valsts kodu: `shopify_AT_{produkts}_{variants}` (kā Shopify Google lietotne), lai viena konta 8 datu avoti preces nesajauktu |
 | `g:shipping` | no Shopify katrā palaišanas reizē (skat. "Piegādes dati"): kurjers pēc svara (līdz 3 kg / virs 3 kg), DPD pakomāts līdz 30 kg (ne "tikai kurjers") – kur tas Shopify ir; katram savas dienas (apstrāde 0–1 + ceļā = Shopify dienas). Ja Shopify datu nav – rezerve zemāk (bez ceļā laika) |
-| `g:return_policy_label` | metrā tirgotajām `cut-to-length` (Merchant Center izņēmums: atpakaļ tikai bojātas, maiņa nav) |
+| `g:return_policy_label` | metrā tirgotajām `cut-to-length` (Merchant Center izņēmums: atpakaļ tikai bojātas, maiņa nav); Slovākijā un Grieķijā – `cut-to-length-gr-sk` (tām atsevišķa atgriešanas politika "Standard for Greece", jo politikas valstis vēlāk mainīt nevar, un etiķete drīkst būt tikai vienai politikai) |
 
 Rezerve (`CONFIG.googleMarkets.com.countries`, Shopify 04.12.2026) – tikai, ja Shopify piegādes dati nav nolasāmi:
 

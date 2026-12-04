@@ -433,10 +433,14 @@ export const CONFIG = {
     // pakomāts 19,99 €, bet Shopify tā nav). Rezervē ceļā laika nav – tikai apstrādes laiks.
     com: {
       shopUrl: 'https://charlottesfabric.com', pathPrefix: '', storeName: "Charlotte's Fabric",
+      // Atgriešanas izņēmuma etiķete (Merchant Center: tikai bojātas, maiņa nav). Etiķete kontā drīkst būt tikai vienai
+      // politikai, un politikas valstis vēlāk mainīt nevar, tāpēc Slovākijai un Grieķijai (pievienotas 04.12.2026 kā
+      // atsevišķa politika "Standard for Greece") – sava etiķete (countries[].returnPolicyLabelCut).
       returnPolicyLabelCut: 'cut-to-length',
       courierService: 'Courier', lockerService: 'DPD parcel locker', heavyGrams: 3000, lockerMaxGrams: 30000,
       handling: [0, 1], transit: null,
-      // valsts → { label – ģenitīvs izlaišanas iemesliem, courier: [līdz 3 kg, virs 3 kg], locker – DPD pakomāts (ja ir) }
+      // valsts → { label – ģenitīvs izlaišanas iemesliem, courier: [līdz 3 kg, virs 3 kg], locker – DPD pakomāts (ja ir),
+      //   returnPolicyLabelCut – cita izņēmuma etiķete (ja valsts ir citā Merchant Center atgriešanas politikā) }
       countries: {
         AT: { label: 'Austrijas', courier: [17.9, 28.9] },
         BE: { label: 'Beļģijas', courier: [14.9, 19.9], locker: 22.9 },
@@ -444,8 +448,8 @@ export const CONFIG = {
         IE: { label: 'Īrijas', courier: [25.9, 53.9], locker: 39.9 },
         IT: { label: 'Itālijas', courier: [20.9, 23.9] },
         ES: { label: 'Spānijas', courier: [44.9, 60.9], locker: 38.9 },
-        SK: { label: 'Slovākijas', courier: [22.9, 40.9] },
-        GR: { label: 'Grieķijas', courier: [29.9, 56.9] },
+        SK: { label: 'Slovākijas', courier: [22.9, 40.9], returnPolicyLabelCut: 'cut-to-length-gr-sk' },
+        GR: { label: 'Grieķijas', courier: [29.9, 56.9], returnPolicyLabelCut: 'cut-to-length-gr-sk' },
       },
     },
     // Kopīgie iestatījumi visām valstīm (EE, LT, .com)
@@ -1350,7 +1354,7 @@ export function comMarkets(cfg = CONFIG) {
   const c = cfg.googleMarkets.com;
   return Object.entries(c.countries).map(([cc, x]) => ({
     file: `google-com-${cc.toLowerCase()}.xml.gz`, shopUrl: c.shopUrl, pathPrefix: c.pathPrefix, country: cc,
-    countryLabel: x.label, storeName: c.storeName, returnPolicyLabelCut: c.returnPolicyLabelCut,
+    countryLabel: x.label, storeName: c.storeName, returnPolicyLabelCut: x.returnPolicyLabelCut ?? c.returnPolicyLabelCut,
     query: `country=${cc}`, idPrefix: `shopify_${cc}_`,
     shipping: {
       courier: { service: c.courierService, price: x.courier[0], heavy: x.courier[1], heavyGrams: c.heavyGrams },

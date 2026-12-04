@@ -1,0 +1,25 @@
+name: Piegādes datu izmēģinājums (bez publicēšanas)
+
+# Pagaidu pārbaude zarā shipping-data: vai lietotne var lasīt piegādes datus. Neko nepublicē. Pirms apvienošanas dzēš.
+on:
+  push:
+    branches: [shipping-data]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Nolasa piegādes datus
+        env:
+          SHOPIFY_STORE: sarlotesaudumi.myshopify.com
+          SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
+          SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
+        run: node probe-shipping.mjs

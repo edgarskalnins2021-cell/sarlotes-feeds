@@ -18,6 +18,7 @@ charlottesfabric.com valstīm angliski – un viena Google Ads dinamiskā remark
 | `google-lt-en.xml.gz` | Google Merchant Center, Lietuva, angliski (sarlotesaudiniai.lt/en) – savs konts (5902483950) | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-lt-en.xml.gz |
 | `google-com-at.xml.gz` … `google-com-gr.xml.gz` | Google Merchant Center, charlottesfabric.com angliski – viens konts "Charlotte's Fabric" (548792647), katrai valstij savs fails: `at`, `be`, `nl`, `ie`, `it`, `es`, `sk`, `gr` (skat. sadaļu "charlottesfabric.com") | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-com-at.xml.gz (u.c.) |
 | `google-ads-custom-lv.csv` | Google Ads dinamiskā remarketinga plūsma "Pielāgoti" (Custom), latviski (skat. sadaļu "Google Ads Custom") – vēl nav pieslēgts | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-ads-custom-lv.csv |
+| `piegade.html`, `piegade.json`, `piegade.csv` | Piegādes cenas un dienas no Shopify: informācijas panelis, dati citām sistēmām, tabula Excel (skat. sadaļu "Piegādes dati") | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/piegade.html |
 
 Grafiks GitHub pusē mēdz kavēties; vajadzības gadījumā: **Actions → Salidzini XML → Run workflow**.
 
@@ -196,7 +197,7 @@ Tas pats kods kā `google-lv.xml.gz`, atšķirības:
 | `g:link` | valsts domēna angļu lapa `https://sharlottekangad.ee/en/products/...` / `https://sarlotesaudiniai.lt/en/products/...` |
 | `g:title`, `g:description`, `g:product_type`, `g:variant_option` | no valsts veikala `/en/products.json`; "last piece 50cm" → "piece 50 cm". Ja nosaukums nav iztulkots (sakrīt ar latvisko) – prece netiek iekļauta; ja nav iztulkots apraksts – tā vietā angliskais nosaukums |
 | `g:price` | valsts cena par Shopify vienību (Igaunijā ar 24 % PVN), metrā tirgotajām + vienības cena 10cm / 1m |
-| `g:shipping` | katrai precei: Omniva pakomāts 5,99 € (ne "tikai kurjers", līdz 30 kg) un kurjers 15,90 €; 0–1 + 3–4 darba dienas (apdrukas precēm apstrāde 1–3) |
+| `g:shipping` | katrai precei no Shopify (skat. "Piegādes dati"): lētākais pakomāts (ne "tikai kurjers", līdz 30 kg; Igaunijā Omniva 5,99 €, 2–3 dienas) un kurjers (15,90 €, 3–5 dienas); apstrāde 0–1 + ceļā = Shopify dienas (apdrukas precēm apstrāde 1–3). Ja Shopify datu nav – `CONFIG.googleMarkets.common.shipping` |
 | `g:product_type` | valsts veikala tips angliski; netiek likts, ja nav iztulkots (sakrīt ar latvisko) vai tajā nav burtu (piem. ")") |
 | `g:custom_label_*` | angliski: tips, "by the metre"/"by the piece", cenu grupa, "sale" |
 | `g:product_type`, `g:custom_label_0` | ja tips nav iztulkots angliski (sakrīt ar latvisko) – netiek likts (Google: vienā avotā viena valoda) |
@@ -220,8 +221,10 @@ Tas pats kods kā Igaunijai un Lietuvai, atšķirības:
 | teksti un cena | no `https://charlottesfabric.com/products.json?country=AT` (u.c.) – angliski, tieši tās valsts cena EUR (pārbauda, ka veikals rāda EUR) |
 | `g:link` | `https://charlottesfabric.com/products/...?country=AT` (variantiem `?variant=…&country=AT`) – lapā tā pati cena kā failā |
 | `g:id`, `g:item_group_id` | ar valsts kodu: `shopify_AT_{produkts}_{variants}` (kā Shopify Google lietotne), lai viena konta 8 datu avoti preces nesajauktu |
-| `g:shipping` | Shopify General profile (04.12.2026, sakrīt ar /pages/delivery): kurjers līdz 3 kg / virs 3 kg; DPD pakomāts līdz 30 kg (ne "tikai kurjers") – tikai Beļģijā 22,90, Nīderlandē 22,90, Īrijā 39,90, Spānijā 38,90 €. Apstrāde 0–1 darba diena; ceļā pavadītais laiks – kad būs apstiprināts (DPD to nepublicē) |
+| `g:shipping` | no Shopify katrā palaišanas reizē (skat. "Piegādes dati"): kurjers pēc svara (līdz 3 kg / virs 3 kg), DPD pakomāts līdz 30 kg (ne "tikai kurjers") – kur tas Shopify ir; katram savas dienas (apstrāde 0–1 + ceļā = Shopify dienas). Ja Shopify datu nav – rezerve zemāk (bez ceļā laika) |
 | `g:return_policy_label` | metrā tirgotajām `cut-to-length` (Merchant Center izņēmums: atpakaļ tikai bojātas, maiņa nav) |
+
+Rezerve (`CONFIG.googleMarkets.com.countries`, Shopify 04.12.2026) – tikai, ja Shopify piegādes dati nav nolasāmi:
 
 | Valsts | Kurjers līdz 3 kg | Kurjers virs 3 kg | DPD pakomāts |
 |---|---|---|---|
@@ -234,8 +237,8 @@ Tas pats kods kā Igaunijai un Lietuvai, atšķirības:
 | Slovākija (SK) | 22,90 € | 40,90 € | – |
 | Grieķija (GR) | 29,90 € | 56,90 € | – |
 
-Ja Shopify piegādes cenas mainās – jāmaina arī `CONFIG.googleMarkets.com.countries`. Pārbaudes darbs pēc izvietošanas
-katram .com failam pārbauda, ka visās saitēs ir tās valsts `country=XX` un visi ID sākas ar `shopify_XX_`.
+Ja Shopify piegādes cenas vai dienas mainās – plūsmas mainās pašas nākamajā palaišanas reizē. Pārbaudes darbs pēc
+izvietošanas katram .com failam pārbauda, ka visās saitēs ir tās valsts `country=XX` un visi ID sākas ar `shopify_XX_`.
 
 ## Google Ads Custom (`google-ads-custom-lv.csv`, Latvija, latviski)
 
@@ -326,6 +329,32 @@ Pieslēgšana (katrs solis – tikai ar Edgara apstiprinājumu): Google Ads → 
 reklāmu plūsma → **Pielāgoti** → ieplānotā ielāde no šīs adreses reizi dienā. Shopify pielāgotais pikselis sūta
 `view_item` / `add_to_cart` ar `items: [{ id: <varianta ID>, google_business_vertical: 'custom' }]` uz AW-442323683.
 
+## Piegādes dati (`piegade.html`, `piegade.json`, `piegade.csv`)
+
+Katrā palaišanas reizē (kopā ar plūsmām) skripts nolasa Shopify **Settings → Shipping and delivery** (`shipping.mjs`,
+lietotnes atļauja `read_shipping`, pievienota 04.12.2026): katrai valstij katru piegādes veidu, cenu, svara un pasūtījuma
+summas robežas, "bez maksas no …" un **paredzamo piegādes laiku dienās – "no" un "līdz" atsevišķi** (Edgars 04.12.2026).
+Ja Shopify cenas vai dienas maina – faili un Google plūsmas mainās paši nākamajā palaišanas reizē.
+
+| Fails | Kam |
+|---|---|
+| `piegade.html` | informācijas panelis: tabula ar meklēšanu un valsts izvēli; kolonnas "Dienas no" un "Dienas līdz" |
+| `piegade.json` | citām sistēmām: `rows` (katra cena: `country`, `method`, `type` courier/locker, `price`, `weightMin`/`weightMax` kg, `cartMin`/`cartMax`, `free`, `daysMin`, `daysMax`, `active`, `technical`, `profile`) un `countries` (lētākā cena, dienas no–līdz) |
+| `piegade.csv` | tabula latviešu Excel formātā (UTF-8 ar BOM, semikols, decimālkomats) – atveras ar dubultklikšķi; Google Sheets: `=IMPORTDATA("…/piegade.csv"; ";"; "lv_LV")` |
+
+- Dienas Shopify dod tikai jaunajā piegādes API (versija `unstable`). Ja tā nestrādā – cenas no stabilās versijas, dienas –
+  pēdējās zināmās (iepriekšējais `piegade.json`); kad Shopify dienas ieliks stabilā versijā – `SHOPIFY_SHIPPING_API_VERSION`.
+- Kurjers vai pakomāts – pēc veida nosaukuma (valstu valodās); tehniskie nosaukumi (`dpd_lv_pickuppoint` – pakomātu
+  lietotnes dublikāti ar tādu pašu cenu) panelī netiek rādīti, datos ir (`technical: true`).
+- **Google EE, LT un .com plūsmām** piegāde tiek ņemta no šiem datiem (General profile, aktīvie veidi, EUR): katrai precei
+  lētākais pakomāts (ja der pēc svara un nav "tikai kurjers") un lētākais kurjers, kas der pēc svara un cenas – kā Shopify
+  kasē, pērkot tikai šo preci (arī "bez maksas no …"). Laiks: apstrāde 0–1 darba diena + ceļā = Shopify dienas (piem.
+  Shopify 3–5 → ceļā 3–4), lai Google rādītu to pašu, ko kase. Ja valstij Shopify piegādes nav – `CONFIG` rezerve.
+  Latvijas plūsma (`google-lv.xml.gz`) – kā līdz šim (konta piegādes politika).
+- Drošība: ja Shopify neatbild, cenu aizdomīgi maz (zem 10, mazāk par 3 valstīm) vai uz pusi mazāk nekā iepriekš –
+  paliek iepriekšējie faili (un plūsmām to dati). Pārbaudes darbs pēc izvietošanas salīdzina rindu skaitu ar `stats.json`
+  (lauks `piegade`) un brīdina, ja kādai plūsmas valstij (LV, EE, LT, .com) Shopify piegādes nav.
+
 ## Vienreizēja iestatīšana
 
 ### 1. GitHub
@@ -336,7 +365,7 @@ reklāmu plūsma → **Pielāgoti** → ieplānotā ielāde no šīs adreses rei
 
 ### 2. Shopify lietotne (tikai lasīšanai)
 1. Atver https://dev.shopify.com → **Apps → Create app** → nosaukums "Salidzini XML".
-2. Versijā izvēlas piekļuvi: `read_products`, `read_inventory` → **Release**.
+2. Versijā izvēlas piekļuvi: `read_products`, `read_inventory`, `read_shipping` (piegādes dati) → **Release**.
 3. **Install** uz veikala sarlotesaudumi.
 4. **Settings**: nokopē **Client ID** un **Client secret**.
 
@@ -363,5 +392,6 @@ node test/test-hindee.mjs # Hind.ee: oficiālā struktūra, igauņu teksti, Igau
 node test/test-kaina24.mjs # Kaina24: oficiālā struktūra, lietuviešu teksti, metri, piegāde uz Lietuvu
 node test/test-google.mjs # Google: RSS/g: lauki, ID, cena par 10 cm + vienības cena, varianti, attēli, piegāde; EE/LT angliski
 node test/test-google-ads-custom.mjs # Google Ads Custom CSV: kolonnas, ID, 25 zīmes, cena par 1 m, akcijas, attēli, izslēgtās
+node test/test-shipping.mjs # Piegāde: Shopify dati → rindas, Google piegāde (svars, cena, dienas), CSV, panelis
 node generate.mjs         # uzbūvē visus failus mapē public/ (vajag Shopify atslēgas)
 ```

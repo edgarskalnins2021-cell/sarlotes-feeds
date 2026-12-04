@@ -406,7 +406,7 @@ export const CONFIG = {
   // Google Merchant Center Igaunijai un Lietuvai – ANGLISKI (igauņu un lietuviešu valodu Google vēl neatbalsta).
   // Katram domēnam savs Merchant Center konts. Teksti, saites (/en/), cena un tips – no valsts veikala angļu versijas
   // (/en/products.json); preces, atlikums, svars, EAN, zīmols, Google kategorija – kā google-lv.xml. Piegāde – failā
-  // katrai precei (Shopify General profile → Estonia / Lithuania, bez bezmaksas piegādes sliekšņa).
+  // katrai precei no Shopify (General profile → Estonia / Lithuania; shipping.mjs), rezerve – common.shipping.
   googleMarkets: {
     ee: {
       file: 'google-ee-en.xml.gz', shopUrl: 'https://sharlottekangad.ee', pathPrefix: '/en', country: 'EE',
@@ -427,10 +427,10 @@ export const CONFIG = {
     // rezervē, tur dārgākā piegāde). Katrai valstij savs fails un datu avots (comMarkets), jo cena katrā valstī cita
     // (Shopify tirgus "Eiropa": uzcenojums + tās valsts PVN, piem. 9,40 € Austrijā, 9,63 € Īrijā). Veikala /products.json
     // ar ?country=XX dod tieši tās valsts cenu; saitē tas pats ?country=XX, lai Google lapā redz to pašu cenu.
-    // Piegāde – Shopify General profile (04.12.2026, sakrīt ar /pages/delivery): kurjers līdz 3 kg / virs 3 kg; DPD
-    // pakomāts līdz 30 kg – tikai kur tas ir Shopify (Austrijai lapā minēts pakomāts 19,99 €, bet Shopify tā nav).
-    // Ja Shopify piegādes cenas mainās – jāmaina arī šeit. Ceļā pavadītais laiks vēl nav zināms (DPD nepublicē) –
-    // failā tikai apstrādes laiks (nosūta tajā pašā vai nākamajā darba dienā), ceļā – kad Edgars apstiprinās.
+    // Piegāde plūsmās – no Shopify katrā palaišanas reizē (shipping.mjs liveShipping: cenas, svara robežas un dienas).
+    // Šeit – tikai rezerve, ja Shopify piegādes dati nav nolasāmi: General profile 04.12.2026 (sakrīt ar /pages/delivery):
+    // kurjers līdz 3 kg / virs 3 kg; DPD pakomāts līdz 30 kg – tikai kur tas ir Shopify (Austrijai lapā minēts
+    // pakomāts 19,99 €, bet Shopify tā nav). Rezervē ceļā laika nav – tikai apstrādes laiks.
     com: {
       shopUrl: 'https://charlottesfabric.com', pathPrefix: '', storeName: "Charlotte's Fabric",
       returnPolicyLabelCut: 'cut-to-length',
@@ -459,7 +459,8 @@ export const CONFIG = {
         [/–/g, '-'],
       ],
       technicalTypePattern: /COURIER|KURJER|KULLER/i,
-      // Pakomāts (lētākais – Omniva 5,99 €; DPD 6,99 €) līdz 30 kg, ne "tikai kurjers"; kurjers 15,90 €.
+      // Rezerve (plūsmās piegāde no Shopify – shipping.mjs; apstrādes laiks handling – arī tad no šejienes):
+      // pakomāts (lētākais – Omniva 5,99 €; DPD 6,99 €) līdz 30 kg, ne "tikai kurjers"; kurjers 15,90 €.
       shipping: {
         locker: { service: 'Omniva parcel locker', price: 5.99, maxGrams: 30000 },
         courier: { service: 'Courier', price: 15.9 },
@@ -1360,6 +1361,35 @@ export function comMarkets(cfg = CONFIG) {
 }
 
 /**
+ * Tirgus piegāde → { courier: [...], locker: [...] }, katrs variants { service, price, minGrams, maxGrams, minPrice,
+ * maxPrice, transit }. Jaunais formāts (no Shopify – shipping.mjs liveShipping) jau ir saraksti; vecais (CONFIG:
+ * courier { price, heavy, heavyGrams }, locker { price, maxGrams }) tiek pārveidots. transit – katram variantam savs
+ * (Shopify dienas), citādi kopīgais s.transit.
+ */
+export function shippingOptions(s) {
+  if (!s) return { courier: [], locker: [] };
+  const t = (x) => x?.transit ?? s.transit ?? null;
+  const courier = Array.isArray(s.courier) ? s.courier : s.courier ? [
+    { service: s.courier.service, price: s.courier.price, minGrams: null, maxGrams: s.courier.heavyGrams ?? null, transit: t(s.courier) },
+    ...(s.courier.heavyGrams != null ? [{ service: s.courier.service, price: s.courier.heavy, minGrams: s.courier.heavyGrams, maxGrams: null, transit: t(s.courier) }] : []),
+  ] : [];
+  const locker = Array.isArray(s.locker) ? s.locker : s.locker
+    ? [{ service: s.locker.service, price: s.locker.price, minGrams: null, maxGrams: s.locker.maxGrams ?? null, transit: t(s.locker) }] : [];
+  return { courier, locker };
+}
+
+// Lētākais piegādes variants, kas der precei pēc svara (g) un cenas (kā Shopify kasē, pērkot tikai šo preci).
+// overweight – ja neder neviens (prece smagāka par visām robežām): kurjeram smagākā pakāpe, pakomātam – nav.
+export function pickShipping(options, grams, price, overweight = false) {
+  const fits = (o) => (o.minGrams == null || grams >= o.minGrams) && (o.maxGrams == null || grams <= o.maxGrams)
+    && (o.minPrice == null || price >= o.minPrice) && (o.maxPrice == null || price <= o.maxPrice);
+  const ok = options.filter(fits).sort((a, b) => a.price - b.price);
+  if (ok.length || !overweight) return ok[0] || null;
+  const byPrice = options.filter((o) => (o.minPrice == null || price >= o.minPrice) && (o.maxPrice == null || price <= o.maxPrice));
+  return byPrice.sort((a, b) => (b.maxGrams ?? Infinity) - (a.maxGrams ?? Infinity) || (b.minGrams ?? 0) - (a.minGrams ?? 0))[0] || null;
+}
+
+/**
  * Google Merchant Center XML (RSS 2.0, g: lauki) no buildItems ierakstiem.
  * store – Map(varianta ID → { productId, handle, title, variantTitle, productType, price, description,
  *   images: [{ src, variantIds[] }], options: [{ name, value }] }) no veikala /products.json.
@@ -1388,12 +1418,14 @@ export function toGoogleXml(items, store = new Map(), cfg = CONFIG, market = nul
       '<description>Šarlotes audumi - audumi, dzija un šūšanas piederumi (Latvija, latviešu valodā)</description>');
   }
   const tag = (name, val) => (val === '' || val == null ? null : `<g:${name}>${escapeXml(val)}</g:${name}>`);
-  // Apstrādes un ceļā pavadītais laiks – tikai ja zināms (.com valstīm ceļā laiks vēl nav – transit: null).
-  const shippingTag = (country, service, price, s) => `<g:shipping><g:country>${country}</g:country><g:service>${escapeXml(service)}</g:service>`
+  // Apstrādes un ceļā pavadītais laiks – tikai ja zināms. transit – katram piegādes veidam savs (Shopify dienas),
+  // citādi kopīgais s.transit (CONFIG; .com valstīm bez Shopify datiem ceļā laika nav – transit: null).
+  const shippingTag = (country, service, price, s, transit = s.transit) => `<g:shipping><g:country>${country}</g:country><g:service>${escapeXml(service)}</g:service>`
     + `<g:price>${money(price)} EUR</g:price>`
     + (s.handling ? `<g:min_handling_time>${s.handling[0]}</g:min_handling_time><g:max_handling_time>${s.handling[1]}</g:max_handling_time>` : '')
-    + (s.transit ? `<g:min_transit_time>${s.transit[0]}</g:min_transit_time><g:max_transit_time>${s.transit[1]}</g:max_transit_time>` : '')
+    + (transit ? `<g:min_transit_time>${transit[0]}</g:min_transit_time><g:max_transit_time>${transit[1]}</g:max_transit_time>` : '')
     + '</g:shipping>';
+  const marketOptions = m ? shippingOptions(m.shipping) : null;
   const idPrefix = m?.idPrefix ?? g.idPrefix;
 
   for (const it of items) {
@@ -1465,8 +1497,8 @@ export function toGoogleXml(items, store = new Map(), cfg = CONFIG, market = nul
       extra.push(im.src);
     }
     // Piegāde. Latvija: failā tikai precēm, kurām pakomāts neder (tikai kurjers vai > 30 kg); pārējām – konta politika.
-    // Igaunija / Lietuva: katrai precei – pakomāts (ja der) un kurjers. .com valstis: kurjers pēc svara (līdz 3 kg /
-    // virs 3 kg, kā Shopify) un DPD pakomāts, ja tāds tajā valstī ir.
+    // Igaunija / Lietuva / .com valstis: katrai precei – lētākais pakomāts (ja der pēc svara un nav "tikai kurjers") un
+    // lētākais kurjers, kas der pēc svara un cenas (Shopify: piem. līdz 3 kg / virs 3 kg), ar Shopify dienām.
     // Apdrukas precēm (pēc pasūtījuma) apstrādes laikam pieskaita izgatavošanu (CONFIG.madeToOrder.productionDays).
     const pd = it._madeToOrder ? cfg.madeToOrder.productionDays : null;
     const hs = (s) => (pd ? { ...s, handling: [s.handling[0] + pd[0], s.handling[1] + pd[1]] } : s);
@@ -1474,9 +1506,10 @@ export function toGoogleXml(items, store = new Map(), cfg = CONFIG, market = nul
     let handling = null; // Latvija ar konta piegādes politiku: apstrādes laiks kā atsevišķs lauks
     if (m) {
       const s = hs(m.shipping);
-      if (s.locker && !it._courierOnly && grams <= s.locker.maxGrams) ships.push(shippingTag(m.country, s.locker.service, s.locker.price, s));
-      const heavy = s.courier.heavyGrams != null && grams > s.courier.heavyGrams;
-      ships.push(shippingTag(m.country, s.courier.service, heavy ? s.courier.heavy : s.courier.price, s));
+      const lk = it._courierOnly ? null : pickShipping(marketOptions.locker, grams, unit);
+      const co = pickShipping(marketOptions.courier, grams, unit, true);
+      if (lk) ships.push(shippingTag(m.country, lk.service, lk.price, s, lk.transit));
+      if (co) ships.push(shippingTag(m.country, co.service, co.price, s, co.transit));
     } else {
       const lockerOk = !it._courierOnly && grams <= (cfg.ceno.delivery.omniva?.maxGrams ?? 30000);
       const courier = cfg.ceno.delivery.courier;

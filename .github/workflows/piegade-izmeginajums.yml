@@ -1,6 +1,6 @@
 name: Piegādes datu izmēģinājums (bez publicēšanas)
 
-# Pagaidu pārbaude zarā shipping-data: vai lietotne var lasīt piegādes datus. Neko nepublicē. Pirms apvienošanas dzēš.
+# Pagaidu pārbaude zarā shipping-data ar īstiem Shopify datiem. Neko nepublicē. Pirms apvienošanas dzēš.
 on:
   push:
     branches: [shipping-data]
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  probe:
+  piegade:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -17,9 +17,64 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      - name: Nolasa piegādes datus
+      - name: Pārbaudes
+        run: node test/test-shipping.mjs && node test/test-google.mjs > /dev/null && node test/test-core.mjs > /dev/null
+      - name: Piegādes dati no Shopify
         env:
           SHOPIFY_STORE: sarlotesaudumi.myshopify.com
           SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
           SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
-        run: node probe-shipping.mjs
+        run: node tmp-piegade.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: piegade
+          path: out/
+          retention-days: 3
+
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Ģenerē visus failus (bez publicēšanas)
+        env:
+          SHOPIFY_STORE: sarlotesaudumi.myshopify.com
+          SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
+          SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
+        run: node generate.mjs > gen.log 2>&1; s=$?; grep '^::' gen.log | head -20; tail -c 3000 gen.log | grep -v '^::' | tail -5; exit $s
+      - name: Google plūsmu piegāde
+        run: |
+          python3 - <<'PY'
+          import gzip, json, re
+          from collections import Counter
+          stats = json.load(open('public/stats.json'))
+          def note(t, m): print(f'::notice title={t}::' + m.replace('%', '%25').replace('\n', '%0A')[:3900])
+          note('A piegade (stats.json)', json.dumps(stats.get('piegade'), ensure_ascii=False))
+          lines = []
+          for k, c in stats.items():
+              if k.startswith('google') and isinstance(c, dict) and 'items' in c:
+                  lines.append(f"{k}: {c['items']} preces, ar piegādi {c.get('with', {}).get('shipping')}, piegāde no {c.get('shippingFrom', '-')}{' IEPRIEKŠĒJĀ VERSIJA ' + c.get('error', '') if c.get('carriedOver') else ''}")
+          note('B Plūsmas', '\n'.join(lines))
+          for i, f in enumerate(['google-ee-en', 'google-lt-en', 'google-com-at', 'google-com-be', 'google-com-gr', 'google-com-es']):
+              xml = gzip.open(f'public/{f}.xml.gz').read().decode()
+              items = re.findall(r'<item>(.*?)</item>', xml, re.S)
+              combos = Counter()
+              for it in items:
+                  ships = re.findall(r'<g:shipping>(.*?)</g:shipping>', it)
+                  combos[' + '.join(re.sub(r'<g:country>\w+</g:country>|<g:(min|max)_handling_time>\d+</g:\1_handling_time>', '', s)
+                                    .replace('<g:service>', '').replace('</g:service>', ' ').replace('<g:price>', '').replace('</g:price>', ' ')
+                                    .replace('<g:min_transit_time>', 'ceļā ').replace('</g:min_transit_time><g:max_transit_time>', '-').replace('</g:max_transit_time>', '')
+                                    for s in ships) or 'NAV PIEGĀDES'] += 1
+              note(f'C{i} {f}', f'{len(items)} preces\n' + '\n'.join(f'{n} × {c}' for c, n in combos.most_common(6)))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: publiskie
+          path: |
+            public/piegade.*
+            public/index.html
+            public/stats.json
+          retention-days: 3

@@ -28,8 +28,8 @@ jobs:
         with:
           node-version: '24'
       - name: Noteikumu pārbaudes
-        run: node test/test-core.mjs > /dev/null && node test/test-ceno.mjs > /dev/null && node test/test-cenueksperts.mjs > /dev/null && node test/test-hindee.mjs > /dev/null && node test/test-kaina24.mjs > /dev/null && node test/test-google.mjs > /dev/null && node test/test-google-ads-custom.mjs > /dev/null
-      - name: Ģenerē XML (salidzini, kurpirkt, ceno, cenueksperts, hindee, kaina24, google-lv/ee-en/lt-en/com-XX .gz) un google-ads-custom-lv.csv
+        run: node test/test-core.mjs > /dev/null && node test/test-ceno.mjs > /dev/null && node test/test-cenueksperts.mjs > /dev/null && node test/test-hindee.mjs > /dev/null && node test/test-kaina24.mjs > /dev/null && node test/test-google.mjs > /dev/null && node test/test-google-ads-custom.mjs > /dev/null && node test/test-shipping.mjs > /dev/null
+      - name: Ģenerē XML (salidzini, kurpirkt, ceno, cenueksperts, hindee, kaina24, google-lv/ee-en/lt-en/com-XX .gz), google-ads-custom-lv.csv un piegade.json/.csv/.html
         env:
           SHOPIFY_STORE: sarlotesaudumi.myshopify.com
           SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
@@ -173,6 +173,28 @@ jobs:
               print(f'::{"notice" if ok else "error"} title={custom}::{msg}')
               if not ok: raise SystemExit(1)
               expect[custom] = None
+          # Piegāde (Shopify cenas un dienas): piegade.json rindu skaits = stats.json, piegade.csv (latviešu Excel: BOM, ;)
+          # ar tikpat rindām, piegade.html panelis. Ja kādai plūsmas valstij Shopify piegādes nav – brīdinājums.
+          pg = stats.get('piegade') or {}
+          if pg.get('rates'):
+              want = pg['rates']
+              _, _, pj = get('piegade.json')
+              pdata = json.loads(pj)
+              prow = pdata.get('rows', [])
+              _, _, pc = get('piegade.csv')
+              clines = [l for l in pc.decode('utf-8').split('\r\n') if l]
+              _, _, ph = get('piegade.html')
+              htext = ph.decode('utf-8')
+              have = {r.get('country') for r in prow}
+              ok = (len(prow) == want == pdata.get('rates') and len(clines) == want + 1 and clines[0].startswith('﻿Valsts kods;Valsts;')
+                    and all(isinstance(r.get('price'), (int, float)) or r.get('carrier') for r in prow)
+                    and '<title>Piegādes cenas un laiki</title>' in htext and 'Dienas līdz' in htext)
+              days = sum(1 for r in prow if r.get('daysMin') is not None)
+              print(f'::{"notice" if ok else "error"} title=piegade.json::{len(prow)} cenas (stats.json: {want}), valstis {len(have)}, ar dienām {days}, avots {pdata.get("source")}')
+              if not ok: raise SystemExit(1)
+              missing = sorted({'LV', 'EE', 'LT', *COM} - have)
+              if missing: print(f'::warning title=piegade.json::Shopify nav piegādes uz {", ".join(missing)} – šo valstu Google plūsmām piegāde no CONFIG')
+              for n in ('piegade.html', 'piegade.json', 'piegade.csv'): expect[n] = None
           _, _, html = get('index.html')
           if not all(f'href="{n}"' in html.decode() for n in expect):
               raise SystemExit('::error title=index.html::trūkst saites uz XML failiem')
@@ -186,6 +208,12 @@ jobs:
               if not c:
                   lines.append(f'{title}: fails šoreiz netika izveidots'); continue
               extra = f", iepriekšējā versija ({c.get('error', '')})" if c.get('carriedOver') else ''
+              extra += f", piegāde no {'Shopify' if c['shippingFrom'] == 'shopify' else 'CONFIG'}" if c.get('shippingFrom') else ''
               lines.append(f"{title}: {c['items']} preces, metrā {c['decimal']}, izlaistas {json.dumps(c['skipped'], ensure_ascii=False)}{extra}")
+          if pg:
+              extra = f", iepriekšējā versija ({pg.get('error', '')})" if pg.get('carriedOver') else ''
+              lines.append(f"Piegāde: {pg.get('rates')} cenas, {pg.get('countries', '?')} valstis, ar dienām {pg.get('withDays', '?')}{extra}")
+          else:
+              lines.append('Piegāde: faili šoreiz netika izveidoti')
           print('::notice title=Statistika::' + '%0A'.join(lines))
           PY

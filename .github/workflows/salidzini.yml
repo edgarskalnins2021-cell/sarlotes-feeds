@@ -29,7 +29,7 @@ jobs:
           node-version: '24'
       - name: Noteikumu pārbaudes
         run: node test/test-core.mjs > /dev/null && node test/test-ceno.mjs > /dev/null && node test/test-cenueksperts.mjs > /dev/null && node test/test-hindee.mjs > /dev/null && node test/test-kaina24.mjs > /dev/null && node test/test-google.mjs > /dev/null && node test/test-google-ads-custom.mjs > /dev/null
-      - name: Ģenerē XML (salidzini, kurpirkt, ceno, cenueksperts, hindee, kaina24, google-lv/ee-en/lt-en .gz) un google-ads-custom-lv.csv
+      - name: Ģenerē XML (salidzini, kurpirkt, ceno, cenueksperts, hindee, kaina24, google-lv/ee-en/lt-en/com-XX .gz) un google-ads-custom-lv.csv
         env:
           SHOPIFY_STORE: sarlotesaudumi.myshopify.com
           SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
@@ -102,9 +102,14 @@ jobs:
           if stats.get('kaina24', {}).get('items'):
               expect['kaina24.xml'] = (stats['kaina24']['items'], 'products', 'product', 'price', 'product_url', 'https://sarlotesaudiniai.lt/products/')
           # Google Merchant Center (RSS 2.0, g: lauki, cena "0.39 EUR"): Latvija latviski, Igaunija un Lietuva angliski
+          # charlottesfabric.com: viens fails katrai valstij (google-com-at.xml.gz …), stats.json atslēga googleComAt …
+          # Valstu saraksts – no stats.json (tas pats, kas CONFIG.googleMarkets.com.countries).
+          COM = [k[len('googleCom'):].upper() for k in stats if k.startswith('googleCom')]
+          com = 'https://charlottesfabric.com/products/'
           for key, name, prefix in (('google', 'google-lv.xml.gz', lv),
                                     ('googleEe', 'google-ee-en.xml.gz', 'https://sharlottekangad.ee/en/products/'),
-                                    ('googleLt', 'google-lt-en.xml.gz', 'https://sarlotesaudiniai.lt/en/products/')):
+                                    ('googleLt', 'google-lt-en.xml.gz', 'https://sarlotesaudiniai.lt/en/products/'),
+                                    *((f'googleCom{c[0]}{c[1].lower()}', f'google-com-{c.lower()}.xml.gz', com) for c in COM)):
               if stats.get(key, {}).get('items'):
                   expect[name] = (stats[key]['items'], 'rss', 'channel/item', G + 'price', G + 'link', prefix, r'\d+\.\d{2} EUR')
           def page_check(links):
@@ -120,6 +125,7 @@ jobs:
                   except Exception as e:
                       res.append(f'kļūda: {e}')
               return ', lapas ' + ' / '.join(res)
+          com_notes = []  # .com valstu faili – viena kopīga piezīme (GitHub rāda līdz 10 piezīmēm vienā solī)
           for name, (want, root_tag, item_tag, price_tag, link_tag, prefix, *fmt) in expect.items():
               status, ctype, body = get(name)
               root = ET.fromstring(body)
@@ -132,10 +138,17 @@ jobs:
                   ids = [i.findtext(G + 'id') or '' for i in items]
                   ok = ok and len(set(ids)) == len(ids) and all(0 < len(x) <= 50 for x in ids) \
                       and all(0 < len(i.findtext(G + 'title') or '') <= 150 and 0 < len(i.findtext(G + 'description') or '') <= 5000 for i in items)
+              if name.startswith('google-com-'):  # .com: katrā saitē tās valsts ?country=XX, ID ar valsts kodu (shopify_XX_)
+                  cc = name[len('google-com-'):][:2].upper()
+                  ok = ok and all(f'country={cc}' in l for l in links) \
+                      and all((i.findtext(G + 'id') or '').startswith(f'shopify_{cc}_') for i in items)
               msg = f'HTTP {status}, {ctype}, {len(items)} preces (stats.json: {want}), cenas {"OK" if prices_ok else "KĻŪDA"}, unikālas saites {len(set(links))}'
               if name.startswith('google-'): msg += page_check(links)
+              if ok and name.startswith('google-com-'):
+                  com_notes.append(f'{name}: {msg}'); continue
               print(f'::{"notice" if ok else "error"} title={name}::{msg}')
               if not ok: raise SystemExit(1)
+          if com_notes: print('::notice title=Google .com::' + '%0A'.join(com_notes))
           # Google Ads "Pielāgoti" (Custom) CSV: UTF-8 bez BOM, 12 kolonnas, unikāli ciparu ID, teksti līdz 25 zīmēm,
           # cena "5.30 EUR", saites uz veikala preču lapām, Shopify attēli ar format=pjpg, rindu skaits sakrīt ar stats.json
           custom = 'google-ads-custom-lv.csv'
@@ -167,6 +180,7 @@ jobs:
           lines = []
           for key, title in (('ceno', 'Ceno'), ('cenueksperts', 'Cenueksperts'), ('hindee', 'Hind.ee'), ('kaina24', 'Kaina24'),
                              ('google', 'Google LV'), ('googleEe', 'Google EE (EN)'), ('googleLt', 'Google LT (EN)'),
+                             *((f'googleCom{c[0]}{c[1].lower()}', f'Google .com {c}') for c in COM),
                              ('googleAdsCustom', 'Google Ads Custom (LV)')):
               c = stats.get(key)
               if not c:

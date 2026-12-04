@@ -1,9 +1,9 @@
 # Šarlotes audumi – cenu salīdzināšanas XML faili
 
 Katru stundu (6:17–21:17 pēc Latvijas laika) GitHub automātiski nolasa preces
-no Shopify, pārrēķina un vienā reizē uzbūvē desmit failus (četri Latvijas cenu salīdzinātājiem, viens Igaunijai,
-viens Lietuvai, trīs Google Merchant Center – Latvijai latviski, Igaunijai un Lietuvai angliski – un viena Google Ads
-dinamiskā remarketinga plūsma latviski):
+no Shopify, pārrēķina un vienā reizē uzbūvē astoņpadsmit failus (četri Latvijas cenu salīdzinātājiem, viens Igaunijai,
+viens Lietuvai, vienpadsmit Google Merchant Center – Latvijai latviski, Igaunijai un Lietuvai angliski, astoņām
+charlottesfabric.com valstīm angliski – un viena Google Ads dinamiskā remarketinga plūsma latviski):
 
 | Fails | Kam | Adrese |
 |---|---|---|
@@ -16,6 +16,7 @@ dinamiskā remarketinga plūsma latviski):
 | `google-lv.xml.gz` | Google Merchant Center, Latvija, latviešu valodā (skat. sadaļu "Google") – vēl nav pieslēgts | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-lv.xml.gz |
 | `google-ee-en.xml.gz` | Google Merchant Center, Igaunija, angliski (sharlottekangad.ee/en) – savs konts (5924842013) | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-ee-en.xml.gz |
 | `google-lt-en.xml.gz` | Google Merchant Center, Lietuva, angliski (sarlotesaudiniai.lt/en) – savs konts (5902483950) | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-lt-en.xml.gz |
+| `google-com-at.xml.gz` … `google-com-gr.xml.gz` | Google Merchant Center, charlottesfabric.com angliski – viens konts "Charlotte's Fabric" (548792647), katrai valstij savs fails: `at`, `be`, `nl`, `ie`, `it`, `es`, `sk`, `gr` (skat. sadaļu "charlottesfabric.com") | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-com-at.xml.gz (u.c.) |
 | `google-ads-custom-lv.csv` | Google Ads dinamiskā remarketinga plūsma "Pielāgoti" (Custom), latviski (skat. sadaļu "Google Ads Custom") – vēl nav pieslēgts | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-ads-custom-lv.csv |
 
 Grafiks GitHub pusē mēdz kavēties; vajadzības gadījumā: **Actions → Salidzini XML → Run workflow**.
@@ -204,6 +205,37 @@ Tas pats kods kā `google-lv.xml.gz`, atšķirības:
 
 Drošība: ja `/en/` pāradresē prom vai vairāk nekā 25 % nosaukumu nav angliski – paliek iepriekšējā versija.
 Pārbaudes darbs pēc katras izvietošanas atver 3 nejaušas preču lapas kā Google robots (Storebot-Google).
+
+### charlottesfabric.com angliski (`google-com-at.xml.gz` … `google-com-gr.xml.gz`, 8 valstis)
+
+Viens Merchant Center konts "Charlotte's Fabric" (548792647, pārveidots 04.12.2026, biznesa valsts Latvija) un
+**8 valstis**: Austrija, Beļģija, Nīderlande, Īrija, Itālija, Spānija, Slovākija, Grieķija (Edgars 04.12.2026: 8, nevis 9 –
+rezerve līdz Google 150 000 preču limitam kontā, ~16 000 preču katrā valstī; Portugāle – rezervē, dārgākā piegāde).
+Katrai valstij **savs fails un savs datu avots**, jo cena katrā valstī cita (Shopify tirgus "Eiropa": uzcenojums + tās
+valsts PVN, piem. viena prece 9,40 € Austrijā, 9,63 € Īrijā, 9,71 € Grieķijā). Valstis – `CONFIG.googleMarkets.com`.
+Tas pats kods kā Igaunijai un Lietuvai, atšķirības:
+
+| Lauks | charlottesfabric.com |
+|---|---|
+| teksti un cena | no `https://charlottesfabric.com/products.json?country=AT` (u.c.) – angliski, tieši tās valsts cena EUR (pārbauda, ka veikals rāda EUR) |
+| `g:link` | `https://charlottesfabric.com/products/...?country=AT` (variantiem `?variant=…&country=AT`) – lapā tā pati cena kā failā |
+| `g:id`, `g:item_group_id` | ar valsts kodu: `shopify_AT_{produkts}_{variants}` (kā Shopify Google lietotne), lai viena konta 8 datu avoti preces nesajauktu |
+| `g:shipping` | Shopify General profile (04.12.2026, sakrīt ar /pages/delivery): kurjers līdz 3 kg / virs 3 kg; DPD pakomāts līdz 30 kg (ne "tikai kurjers") – tikai Beļģijā 22,90, Nīderlandē 22,90, Īrijā 39,90, Spānijā 38,90 €. Apstrāde 0–1 darba diena; ceļā pavadītais laiks – kad būs apstiprināts (DPD to nepublicē) |
+| `g:return_policy_label` | metrā tirgotajām `cut-to-length` (Merchant Center izņēmums: atpakaļ tikai bojātas, maiņa nav) |
+
+| Valsts | Kurjers līdz 3 kg | Kurjers virs 3 kg | DPD pakomāts |
+|---|---|---|---|
+| Austrija (AT) | 17,90 € | 28,90 € | – (lapā minēts 19,99 €, Shopify nav) |
+| Beļģija (BE) | 14,90 € | 19,90 € | 22,90 € |
+| Nīderlande (NL) | 15,90 € | 29,90 € | 22,90 € |
+| Īrija (IE) | 25,90 € | 53,90 € | 39,90 € |
+| Itālija (IT) | 20,90 € | 23,90 € | – |
+| Spānija (ES) | 44,90 € | 60,90 € | 38,90 € |
+| Slovākija (SK) | 22,90 € | 40,90 € | – |
+| Grieķija (GR) | 29,90 € | 56,90 € | – |
+
+Ja Shopify piegādes cenas mainās – jāmaina arī `CONFIG.googleMarkets.com.countries`. Pārbaudes darbs pēc izvietošanas
+katram .com failam pārbauda, ka visās saitēs ir tās valsts `country=XX` un visi ID sākas ar `shopify_XX_`.
 
 ## Google Ads Custom (`google-ads-custom-lv.csv`, Latvija, latviski)
 

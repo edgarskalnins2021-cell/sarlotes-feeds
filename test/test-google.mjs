@@ -249,13 +249,18 @@ const lt = toGoogleXml(items, normalizeLvStore(enJson), CONFIG, CONFIG.googleMar
 assert.ok(lt.xml.includes('<g:link>https://sarlotesaudiniai.lt/en/products/cotton-fabric-beige-checks</g:link>'));
 assert.ok(lt.xml.includes('<g:country>LT</g:country>') && !lt.xml.includes('<g:country>EE</g:country>'));
 assert.ok(lt.xml.includes('<title>Šarlotės audiniai</title>'));
-// Atgriešanas izņēmums "cut-to-length" – visām un tikai metrā tirgotajām, tikai Lietuvas failā
+// Atgriešanas izņēmums "cut-to-length" – visām un tikai metrā tirgotajām, Lietuvas un Igaunijas failā (LV – vēl nav)
 const ltRows = [...lt.xml.matchAll(/<item>\n([\s\S]*?)\n<\/item>/g)].map((mm) => mm[1]);
 const ltMetre = ltRows.filter((b) => b.includes('<g:custom_label_2>by the metre</g:custom_label_2>'));
 const ltCut = ltRows.filter((b) => b.includes('<g:return_policy_label>cut-to-length</g:return_policy_label>'));
 assert.ok(ltMetre.length >= 1, 'LT failā ir metrā tirgota prece');
 assert.deepEqual(ltCut, ltMetre, 'LT: return_policy_label tieši metrā tirgotajām');
-assert.ok(!ee.xml.includes('return_policy_label') && !xml.includes('return_policy_label'), 'EE un LV failos izņēmuma vēl nav');
+const eeAll = [...ee.xml.matchAll(/<item>\n([\s\S]*?)\n<\/item>/g)].map((mm) => mm[1]);
+const eeMetre = eeAll.filter((b) => b.includes('<g:custom_label_2>by the metre</g:custom_label_2>'));
+const eeCut = eeAll.filter((b) => b.includes('<g:return_policy_label>cut-to-length</g:return_policy_label>'));
+assert.ok(eeMetre.length >= 1, 'EE failā ir metrā tirgota prece');
+assert.deepEqual(eeCut, eeMetre, 'EE: return_policy_label tieši metrā tirgotajām (04.12.2026)');
+assert.ok(!xml.includes('return_policy_label'), 'LV failā izņēmuma vēl nav');
 
 // Krāsa (Google answer/6324487): tikai krāsa, vairākas – ar "/", ne apraksts vai varianta numurs
 assert.equal(googleColor('forget-me-not blue - light pink'), 'forget-me-not blue/light pink');

@@ -236,10 +236,10 @@ export function toShippingHtml(data) {
   const manyProfiles = new Set(rows.map((r) => r.profile)).size > 1;
   const countries = [...new Map(rows.map((r) => [r.country, r.countryNameLv])).entries()];
   const body = rows.map((r) => `<tr data-c="${esc(r.country)}" data-t="${esc(`${r.country} ${r.countryNameLv} ${r.countryName} ${r.method}`.toLowerCase())}"${r.active ? '' : ' class="off"'}>`
-    + `<td><b>${esc(r.countryNameLv)}</b> <span class="cc">${esc(r.country)}</span></td>`
-    + `<td>${esc(r.method)}${manyProfiles ? `<br><span class="cc">${esc(r.profile)}</span>` : ''}${r.active ? '' : '<br><span class="cc">izslēgts</span>'}</td>`
-    + `<td>${r.type === 'locker' ? 'pakomāts' : 'kurjers'}</td><td>${esc(weightText(r))}</td>`
-    + `<td class="n">${priceText(r)}</td><td class="n">${r.daysMin ?? '–'}</td><td class="n">${r.daysMax ?? '–'}</td></tr>`).join('\n');
+    + `<td class="c"><b>${esc(r.countryNameLv)}</b> <span class="cc">${esc(r.country)}</span></td>`
+    + `<td class="m">${esc(r.method)}${manyProfiles ? `<br><span class="cc">${esc(r.profile)}</span>` : ''}${r.active ? '' : '<br><span class="cc">izslēgts</span>'}</td>`
+    + `<td class="t">${r.type === 'locker' ? 'pakomāts' : 'kurjers'}</td><td class="w">${esc(weightText(r))}</td>`
+    + `<td class="n p">${priceText(r)}</td><td class="n a" data-l="Dienas no">${r.daysMin ?? '–'}</td><td class="n b" data-l="Dienas līdz">${r.daysMax ?? '–'}</td></tr>`).join('\n');
   const opts = countries.map(([cc, name]) => `<option value="${esc(cc)}">${esc(name)} (${esc(cc)})</option>`).join('');
   const when = new Date(data.generated).toLocaleString('lv-LV', { timeZone: 'Europe/Riga', day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit' });
@@ -256,8 +256,13 @@ main{max-width:1100px;margin:0 auto;padding:24px 16px 48px}h1{font-size:28px;lin
 .bar input{flex:1 1 260px}.bar select{flex:0 1 280px}.count{color:var(--muted);margin:0 0 8px}
 .wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
 table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:12px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{background:var(--soft);font-size:15px}td.n,th.n{text-align:right;white-space:nowrap}.cc{color:var(--muted);font-size:14px}
-tr.off td{opacity:.55}tr:last-child td{border-bottom:0}a{color:var(--accent)}footer{color:var(--muted);font-size:15px;margin-top:16px}
+th{background:var(--soft);font-size:15px}td.n,th.n{text-align:right;white-space:nowrap}td.w{white-space:nowrap}td.m{max-width:380px}
+.cc{color:var(--muted);font-size:14px}tr.off td{opacity:.55}tr:last-child td{border-bottom:0}a{color:var(--accent)}
+footer{color:var(--muted);font-size:15px;margin-top:16px}
+@media (max-width:700px){.wrap{overflow:visible;background:none;border:0;border-radius:0}table{min-width:0}thead{display:none}
+tbody tr{display:grid;grid-template-columns:1fr auto;grid-template-areas:"c p" "m m" "t w" "a b";gap:4px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px}
+tbody td{border:0;padding:0;max-width:none}td.c{grid-area:c}td.p{grid-area:p;font-weight:600}td.m{grid-area:m}td.t{grid-area:t}td.w{grid-area:w;text-align:right}
+td.a{grid-area:a;text-align:left}td.b{grid-area:b}td[data-l]::before{content:attr(data-l) ": ";color:var(--muted);font-weight:400}}
 </style></head><body><main>
 <h1>Piegādes cenas un laiki</h1>
 <p class="sub">No Shopify (Shipping and delivery), atjaunots ${esc(when)}. „Dienas no” un „Dienas līdz” – paredzamais piegādes laiks darba dienās, kā pircējs redz kasē.${esc(note)}</p>

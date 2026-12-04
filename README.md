@@ -3,7 +3,8 @@
 Katru stundu (6:17–21:17 pēc Latvijas laika) GitHub automātiski nolasa preces
 no Shopify, pārrēķina un vienā reizē uzbūvē astoņpadsmit failus (četri Latvijas cenu salīdzinātājiem, viens Igaunijai,
 viens Lietuvai, vienpadsmit Google Merchant Center – Latvijai latviski, Igaunijai un Lietuvai angliski, astoņām
-charlottesfabric.com valstīm angliski – un viena Google Ads dinamiskā remarketinga plūsma latviski):
+charlottesfabric.com valstīm angliski – un viena Google Ads dinamiskā remarketinga plūsma latviski), kā arī piegādes
+datus no Shopify (3 faili: panelis, JSON, CSV):
 
 | Fails | Kam | Adrese |
 |---|---|---|

@@ -52,7 +52,7 @@ export const DAYS_QUERY = `query($id: ID!, $group: ID!, $after: String) {
       methodDefinitions(first: 10) { pageInfo { hasNextPage } nodes { id
         rateGroups(first: 3) { pageInfo { hasNextPage } nodes { rateProviders(first: 6) { pageInfo { hasNextPage } nodes { __typename
           ... on DeliveryRateDefinition { id minTransitTime maxTransitTime
-            conditions { subject min { ... on Weight { value unit } ... on MoneyV2 { amount currencyCode } } } } } } } } } } } } } }`;
+            conditions { subject min { ... on Weight { value unit } ... on MoneyV2 { amount currencyCode } } } } } } } } } } } } } } }`;
 
 const METAOBJECTS_QUERY = `query($type: String!, $after: String) { metaobjects(type: $type, first: 100, after: $after) {
   pageInfo { hasNextPage endCursor } nodes { id handle fields { key value } } } }`;

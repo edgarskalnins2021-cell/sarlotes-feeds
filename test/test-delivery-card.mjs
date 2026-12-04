@@ -3,7 +3,14 @@
 // (vecais ID kartiņā), tehniskie dublikāti, Omniva Latvijā bez maksas no 70 €, kurjers bez svara robežām (EE).
 import assert from 'node:assert/strict';
 import { shopRates, daysIndex, daysFor, planSync, planProblems, parseHandle, idSlug, numId, weightNote, daysText, groupKey,
-  reportLines, HIDE_MARK, CREATE_MARK } from '../delivery-card.mjs';
+  reportLines, HIDE_MARK, CREATE_MARK, RATES_QUERY, DAYS_QUERY } from '../delivery-card.mjs';
+
+// Vaicājumos iekavas līdzsvarā (GraphQL sintakse – citādi Shopify "unexpected end of file")
+for (const [name, q] of Object.entries({ RATES_QUERY, DAYS_QUERY })) {
+  let depth = 0;
+  for (const ch of q) { if (ch === '{') depth++; if (ch === '}') depth--; assert.ok(depth >= 0, `${name}: lieka }`); }
+  assert.equal(depth, 0, `${name}: trūkst }`);
+}
 
 const DAY = 86400;
 const W = (v) => ({ __typename: 'Weight', value: v, unit: 'KILOGRAMS' });

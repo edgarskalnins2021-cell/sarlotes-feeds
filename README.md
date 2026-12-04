@@ -356,6 +356,51 @@ Ja Shopify cenas vai dienas maina – faili un Google plūsmas mainās paši nā
   paliek iepriekšējie faili (un plūsmām to dati). Pārbaudes darbs pēc izvietošanas salīdzina rindu skaitu ar `stats.json`
   (lauks `piegade`) un brīdina, ja kādai plūsmas valstij (LV, EE, LT, .com) Shopify piegādes nav.
 
+## Piegādes kartiņa mājaslapā (robots)
+
+Mājaslapas piegādes bloks (lapa "Piegāde" un preces cilne) rāda Shopify ierakstus **Content → Metaobjects →
+Sidekick Delivery Method** (viens ieraksts = viens piegādes veids vienai valstij). Robots (`delivery-card.mjs`, GitHub darbs
+**Piegādes kartiņa**) tos salīdzina ar **Settings → Shipping and delivery** un atjauno – lai kartiņā vienmēr būtu tas pats,
+ko pircējs redz kasē (Edgars 05.12.2026).
+
+Vienkārši: **Shopify ir "galvenā tabula"**. Tu maini cenu Shopify → robots nākamajā rītā (vai uzreiz ar pogu) to ieraksta
+kartiņā. Kartiņu ar roku labot nevajag.
+
+| Kad | Kas notiek |
+|---|---|
+| katru rītu ~7:41 (ziemā; vasarā ~8:41) | atjauno pats |
+| **Actions → Piegādes kartiņa → Run workflow** → "atjaunot kartiņu" | atjauno uzreiz (poga) |
+| tas pats ar "tikai parādīt (sausais tests)" | tikai parāda, ko mainītu – nekas netiek mainīts |
+| koda izmaiņas (pull request) | vienmēr tikai sausais tests |
+
+Rezultāts – darba lapā, sadaļā **Summary**: tabula "Valsts · Piegādes veids · Kas mainās (bija → būs)".
+
+**Ko robots maina** (tikai šos laukus):
+- **cena** (`customer_price_amount`, valūta);
+- **bez maksas no …** (`free_shipping_*`, piem. Omniva Latvijā no 70 €); ja slieksnis mainās, vecais teksts
+  (`free_shipping_badge_text`, piem. "bezmaksas no 70,00 €") tiek notīrīts, lai nerādītu nepareizu summu;
+- **svars** (`customer_method_note`) valodai neitrāli: `0–3 kg`, `> 3 kg`, pakomātiem `0–20 kg` / `0–30 kg` / `0–10 kg`;
+- **dienas** (`delivery_time_text`, piem. `2-3`) – tēma pieliek "darba dienas" apmeklētāja valodā;
+- ieraksts, kura piegādes veida Shopify **vairs nav** (piem. Austrijas un Bulgārijas pakomāti) – tiek **paslēpts**
+  (`visible_to_customer` = nē), nevis izdzēsts; piezīmē (`internal_note`) – `[robots paslēpa]` un datums. Ja veids
+  Shopify atgriežas – robots to parāda atpakaļ. **Ar roku paslēptus ierakstus robots neatver.**
+- jaunam Shopify piegādes veidam (kam kartiņā vēl nav ieraksta) izveido ierakstu ar Shopify nosaukumu
+  (`[robots pievienoja]`). Pakomātu lietotnes tehniskos kodus (`dpd_lv_pickuppoint` …) nepievieno – tie ir dublikāti.
+
+**Ko robots nemaina:** nosaukumus (`customer_method_name` – tos vari pārsaukt adminā, robots tos nepārrakstīs), kārtību,
+valstis, kasi (checkout) un pašu Shopify piegādi – to tikai lasa.
+
+Kā atrod pāri: ieraksta handle beigās ir Shopify veida ID (piem. `…-1312324288846-0kg`). Ja pakomātu lietotne veidu
+izveidoja no jauna (cits ID) – pēc valsts + kurjers/pakomāts + DPD/Omniva + svara sākuma (0 vai 3 kg).
+
+Drošība: neko neraksta, ja Shopify atdod mazāk par 20 valstīm vai 40 cenām, ja būtu jāpaslēpj vairāk par 15 % ierakstu
+(vismaz 6), jāmaina vairāk par pusi cenu (vismaz 10), jāpievieno vairāk par 10 ierakstiem vai cena izskatās nesaprātīga –
+tad darbs ir sarkans ar paskaidrojumu. Ja izmaiņas tiešām pareizas – palaiž ar `FORCE=1`.
+
+Lietotnei "Salidzini XML" vajag atļaujas `read_metaobjects`, `write_metaobjects` (pievienotas 05.12.2026, versija
+salidzini-xml-3). Uz sava datora: `node delivery-card.mjs` (sausais tests) vai `APPLY=1 node delivery-card.mjs`
+(ar `SHOPIFY_CLIENT_ID` un `SHOPIFY_CLIENT_SECRET`).
+
 ## Vienreizēja iestatīšana
 
 ### 1. GitHub
@@ -364,10 +409,12 @@ Ja Shopify cenas vai dienas maina – faili un Google plūsmas mainās paši nā
 3. Augšupielādē visus šīs mapes failus (arī `.github/workflows/salidzini.yml`).
 4. Repozitorijā: **Settings → Pages → Source: GitHub Actions**.
 
-### 2. Shopify lietotne (tikai lasīšanai)
+### 2. Shopify lietotne
 1. Atver https://dev.shopify.com → **Apps → Create app** → nosaukums "Salidzini XML".
-2. Versijā izvēlas piekļuvi: `read_products`, `read_inventory`, `read_shipping` (piegādes dati) → **Release**.
-3. **Install** uz veikala sarlotesaudumi.
+2. Versijā izvēlas piekļuvi: `read_products`, `read_inventory`, `read_shipping` (piegādes dati), `read_metaobjects`,
+   `write_metaobjects` (piegādes kartiņas robots – raksta tikai kartiņas ierakstus) → **Release**.
+3. **Install** uz veikala sarlotesaudumi. Ja atļaujas maina vēlāk: jauna versija → **Release** → adminā lietotnes lapā
+   **Open app** → **Update** (atļauju apstiprināšana).
 4. **Settings**: nokopē **Client ID** un **Client secret**.
 
 ### 3. Atslēgas GitHub (ievadi pats)
@@ -394,5 +441,6 @@ node test/test-kaina24.mjs # Kaina24: oficiālā struktūra, lietuviešu teksti,
 node test/test-google.mjs # Google: RSS/g: lauki, ID, cena par 10 cm + vienības cena, varianti, attēli, piegāde; EE/LT angliski
 node test/test-google-ads-custom.mjs # Google Ads Custom CSV: kolonnas, ID, 25 zīmes, cena par 1 m, akcijas, attēli, izslēgtās
 node test/test-shipping.mjs # Piegāde: Shopify dati → rindas, Google piegāde (svars, cena, dienas), CSV, panelis
+node test/test-delivery-card.mjs # Piegādes kartiņas robots: pāri pēc ID / valsts un veida, paslēpšana, jauni, drošība
 node generate.mjs         # uzbūvē visus failus mapē public/ (vajag Shopify atslēgas)
 ```

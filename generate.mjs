@@ -56,7 +56,8 @@ async function fetchRetry(url, options = {}, tries = 4) {
 
 // ---------- Shopify Admin API ----------
 
-async function getToken() {
+// Izmanto arī delivery-card.mjs (piegādes kartiņas robots).
+export async function getToken() {
   const res = await fetchRetry(`https://${STORE}/admin/oauth/access_token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
@@ -66,7 +67,7 @@ async function getToken() {
   return (await res.json()).access_token;
 }
 
-async function gql(token, query, variables = {}, version = API_VERSION) {
+export async function gql(token, query, variables = {}, version = API_VERSION) {
   const res = await fetchRetry(`https://${STORE}/admin/api/${version}/graphql.json`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token },

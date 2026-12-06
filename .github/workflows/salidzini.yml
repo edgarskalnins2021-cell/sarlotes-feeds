@@ -29,7 +29,7 @@ jobs:
           node-version: '24'
       - name: Noteikumu pārbaudes
         run: node test/test-core.mjs > /dev/null && node test/test-ceno.mjs > /dev/null && node test/test-cenueksperts.mjs > /dev/null && node test/test-hindee.mjs > /dev/null && node test/test-kaina24.mjs > /dev/null && node test/test-google.mjs > /dev/null && node test/test-google-ads-custom.mjs > /dev/null && node test/test-shipping.mjs > /dev/null
-      - name: Ģenerē XML (salidzini, kurpirkt, ceno, cenueksperts, hindee, kaina24, google-lv/ee-en/lt-en/com-XX .gz), google-ads-custom-lv.csv un piegade.json/.csv/.html
+      - name: Ģenerē XML (salidzini, kurpirkt, ceno, cenueksperts, hindee, kaina24, google-lv/ee-en/lt-en/com-XX .gz), google-ads-custom-lv.csv, google-lv-papildu.tsv un piegade.json/.csv/.html
         env:
           SHOPIFY_STORE: sarlotesaudumi.myshopify.com
           SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
@@ -173,6 +173,20 @@ jobs:
               print(f'::{"notice" if ok else "error"} title={custom}::{msg}')
               if not ok: raise SystemExit(1)
               expect[custom] = None
+          # Merchant Center papildu plūsma LV kontam 342375638 (Shopify lietotnes preces): TSV "id<TAB>return_policy_label",
+          # unikāli ID shopify_ZZ_<produkts>_<variants>, etiķete cut-to-length, rindu skaits sakrīt ar stats.json
+          sup = 'google-lv-papildu.tsv'
+          if stats.get('googleLvPapildu', {}).get('items'):
+              want = stats['googleLvPapildu']['items']
+              status, ctype, body = get(sup)
+              tl = body.decode('utf-8').split('\n')
+              data = [l for l in tl[1:] if l]
+              ids = [l.split('\t')[0] for l in data]
+              ok = (status == 200 and tl[0] == 'id\treturn_policy_label' and len(data) == want and len(set(ids)) == len(ids)
+                    and all(re.fullmatch(r'shopify_ZZ_\d+_\d+\tcut-to-length', l) for l in data))
+              print(f'::{"notice" if ok else "error"} title={sup}::HTTP {status}, {ctype}, {len(data)} rindas (stats.json: {want}), unikāli ID {len(set(ids))}')
+              if not ok: raise SystemExit(1)
+              expect[sup] = None
           # Piegāde (Shopify cenas un dienas): piegade.json rindu skaits = stats.json, piegade.csv (latviešu Excel: BOM, ;)
           # ar tikpat rindām, piegade.html panelis. Ja kādai plūsmas valstij Shopify piegādes nav – brīdinājums.
           pg = stats.get('piegade') or {}
@@ -203,7 +217,7 @@ jobs:
           for key, title in (('ceno', 'Ceno'), ('cenueksperts', 'Cenueksperts'), ('hindee', 'Hind.ee'), ('kaina24', 'Kaina24'),
                              ('google', 'Google LV'), ('googleEe', 'Google EE (EN)'), ('googleLt', 'Google LT (EN)'),
                              *((f'googleCom{c[0]}{c[1].lower()}', f'Google .com {c}') for c in COM),
-                             ('googleAdsCustom', 'Google Ads Custom (LV)')):
+                             ('googleAdsCustom', 'Google Ads Custom (LV)'), ('googleLvPapildu', 'Google LV papildu (atgriešana)')):
               c = stats.get(key)
               if not c:
                   lines.append(f'{title}: fails šoreiz netika izveidots'); continue

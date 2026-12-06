@@ -19,6 +19,7 @@ datus no Shopify (3 faili: panelis, JSON, CSV):
 | `google-lt-en.xml.gz` | Google Merchant Center, Lietuva, angliski (sarlotesaudiniai.lt/en) – savs konts (5902483950) | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-lt-en.xml.gz |
 | `google-com-at.xml.gz` … `google-com-gr.xml.gz` | Google Merchant Center, charlottesfabric.com angliski – viens konts "Charlotte's Fabric" (548792647), katrai valstij savs fails: `at`, `be`, `nl`, `ie`, `it`, `es`, `sk`, `gr` (skat. sadaļu "charlottesfabric.com") | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-com-at.xml.gz (u.c.) |
 | `google-ads-custom-lv.csv` | Google Ads dinamiskā remarketinga plūsma "Pielāgoti" (Custom), latviski (skat. sadaļu "Google Ads Custom") – vēl nav pieslēgts | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-ads-custom-lv.csv |
+| `google-lv-papildu.tsv` | Google Merchant Center LV konts (342375638), kura preces sūta Shopify Google & YouTube lietotne – papildu plūsma: metrā grieztajām precēm atgriešanas izņēmums (skat. sadaļu "Google LV papildu plūsma") | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/google-lv-papildu.tsv |
 | `piegade.html`, `piegade.json`, `piegade.csv` | Piegādes cenas un dienas no Shopify: informācijas panelis, dati citām sistēmām, tabula Excel (skat. sadaļu "Piegādes dati") | https://edgarskalnins2021-cell.github.io/sarlotes-feeds/piegade.html |
 
 Grafiks GitHub pusē mēdz kavēties; vajadzības gadījumā: **Actions → Salidzini XML → Run workflow**.
@@ -329,6 +330,21 @@ node check-google-ads-custom.mjs --storefront custom-check         # uzbūvē no
 Pieslēgšana (katrs solis – tikai ar Edgara apstiprinājumu): Google Ads → Rīki → Uzņēmējdarbības dati → + → Dinamisko
 reklāmu plūsma → **Pielāgoti** → ieplānotā ielāde no šīs adreses reizi dienā. Shopify pielāgotais pikselis sūta
 `view_item` / `add_to_cart` ar `items: [{ id: <varianta ID>, google_business_vertical: 'custom' }]` uz AW-442323683.
+
+## Google LV papildu plūsma (`google-lv-papildu.tsv`, Merchant Center 342375638)
+
+Veikala galvenā Merchant Center konta (342375638) preces sūta Shopify **Google & YouTube** lietotne (avots "Shopify App API",
+ID `shopify_ZZ_<produkta ID>_<varianta ID>`). Lietotne nesūta `return_policy_label`, tāpēc metrā grieztajām precēm nevar
+piesaistīt atgriešanas izņēmumu. Šis fails to pievieno:
+
+- viena rinda katram metrā tirgoto preču (tags `decimal`) variantam: `shopify_ZZ_<produkts>_<variants>` TAB `cut-to-length`;
+- arī izpārdotajiem un tiem, kuru atlikums zem 1 m (lietotne tos Google sūta tik un tā); pārējās preces nav minētas –
+  tām paliek parastā atgriešanas politika;
+- ja rindu ir mazāk par `minItems` (50) vai to skaits nokritis vairāk nekā uz pusi – paliek iepriekšējā versija.
+
+Merchant Center: **Products → Data sources → Add supplemental source → File URL** (šī adrese), piesaistīts primārajam
+avotam "Shopify App API"; atgriešanas politikā izņēmums ar etiķeti `cut-to-length` (griezts pēc klienta mēra – neatgriežams).
+Iestatījumi: `CONFIG.googleShopifyAppSupplemental` (`feed-core.mjs`).
 
 ## Piegādes dati (`piegade.html`, `piegade.json`, `piegade.csv`)
 

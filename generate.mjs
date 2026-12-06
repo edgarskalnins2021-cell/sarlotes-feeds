@@ -20,7 +20,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { CONFIG, buildItems, toXml, toKurpirktXml, kurpirktCombinedItems, toCenoXml, toCenuekspertsXml, toHindeeXml, toKaina24Xml,
-  toGoogleXml, toGoogleAdsCustomCsv, validateGoogleAdsCustomCsv, parseCsv, htmlToPlain, BALTIC_LETTERS, comMarkets } from './feed-core.mjs';
+  toGoogleXml, toGoogleAdsCustomCsv, validateGoogleAdsCustomCsv, toGoogleShopifySupplementalTsv, parseCsv, htmlToPlain, BALTIC_LETTERS,
+  comMarkets } from './feed-core.mjs';
 import { SHIPPING_PROFILES_QUERY, SHIPPING_QUERY_UNSTABLE, SHIPPING_QUERY_STABLE, normalizeShippingUnstable, normalizeShippingStable,
   carryDays, liveShipping, toShippingJson, toShippingCsv, toShippingHtml } from './shipping.mjs';
 
@@ -413,6 +414,29 @@ async function buildGoogleAdsCustom(items, prev) {
   }
 }
 
+// google-lv-papildu.tsv (Merchant Center papildu plūsma LV kontam, kura preces sūta Shopify lietotne): visiem metrā
+// tirgoto preču variantiem atgriešanas izņēmuma etiķete (no products – arī izpārdotajiem). Ja rindu aizdomīgi maz vai to
+// skaits nokritis vairāk nekā uz pusi – paliek iepriekšējā versija (citādi Merchant Center šīm precēm atkal rādītu
+// parasto atgriešanas politiku).
+const tsvRows = (text) => Math.max(0, String(text).split('\n').filter(Boolean).length - 1);
+async function buildGoogleShopifySupplemental(products, prev) {
+  const { file, minItems } = CONFIG.googleShopifyAppSupplemental;
+  try {
+    const r = toGoogleShopifySupplementalTsv(products, CONFIG);
+    if (r.stats.items < minItems) throw new Error(`aizdomīgi maz metrā tirgoto preču (${r.stats.items})`);
+    if (prev?.googleLvPapildu?.items && r.stats.items < prev.googleLvPapildu.items * 0.5 && process.env.FORCE !== '1') {
+      throw new Error(`metrā tirgoto preču skaits nokrities no ${prev.googleLvPapildu.items} uz ${r.stats.items}`);
+    }
+    return { xml: r.tsv, stats: r.stats };
+  } catch (err) {
+    console.log(`::warning title=${file}::${err.message} – paliek iepriekšējā versija`);
+    const old = await carryOver('googleLvPapildu', file, prev, err, tsvRows);
+    if (old) return old;
+    console.log(`${file} šoreiz netiek izveidots (iepriekšējās versijas nav).`);
+    return null;
+  }
+}
+
 // ---------- Piegāde (piegade.json, piegade.csv, piegade.html) ----------
 // Shopify Settings → Shipping and delivery: cenas, svara / summas robežas un paredzamās dienas (shipping.mjs). Dienas –
 // tikai API versijā "unstable"; kad Shopify tās ieliks stabilā versijā, var iestatīt SHOPIFY_SHIPPING_API_VERSION.
@@ -584,6 +608,9 @@ async function main() {
   // Google Ads dinamiskā remarketinga plūsma "Pielāgoti" (Custom), latviski – tie paši ieraksti kā google-lv.xml.
   foreign.push({ key: 'googleAdsCustom', file: CONFIG.googleAdsCustom.file, title: 'Google Ads Custom',
     result: await buildGoogleAdsCustom(items, prev) });
+  // Merchant Center papildu plūsma LV kontam (Shopify lietotnes preces): metrā grieztajām – atgriešanas izņēmums.
+  foreign.push({ key: 'googleLvPapildu', file: CONFIG.googleShopifyAppSupplemental.file, title: 'Google LV papildu (atgriešana)',
+    result: await buildGoogleShopifySupplemental(products, prev) });
 
   // Latvijas faili tiek rakstīti tikai tad, ja visi ir izveidoti (citādi izvietošana nenotiek
   // un publiski paliek iepriekšējā versija).

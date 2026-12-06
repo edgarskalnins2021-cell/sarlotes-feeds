@@ -1,129 +1,379 @@
 {
-  "generated": "2026-11-15T23:27:33.236Z",
+  "generated": "2026-12-06T22:03:21.519Z",
   "source": "admin",
-  "products": 6422,
-  "items": 8359,
+  "products": 6508,
+  "items": 8679,
   "skipped": {
-    "atlikumā mazāk par 1 m": 63,
-    "digitāla prece": 57,
     "0 atlikums": 732,
+    "atlikumā mazāk par 1 m": 55,
+    "digitāla prece": 60,
     "dāvanu karte": 2,
     "dublikāts": 2,
-    "T-krekli/džemperi": 7,
-    "tips Customizer": 136,
-    "nav publicēts veikalā": 22
+    "nav publicēts veikalā": 36
+  },
+  "madeToOrder": 161,
+  "sizesInOneItem": 7725,
+  "mergedProducts": 83,
+  "mergedWithoutMockupColour": 1,
+  "kurpirkt": {
+    "items": 8757,
+    "combined": 78,
+    "combinedSkipped": {
+      "dažādas cenas": 4,
+      "mazāk par 2 krāsām": 5,
+      "dažādas kategorijas": 3,
+      "opcija nav krāsa": 2
+    }
   },
   "ceno": {
-    "items": 8355,
-    "decimal": 3001,
+    "items": 8676,
+    "decimal": 3059,
     "skipped": {
-      "ar defektu / demo / lietota": 4
+      "ar defektu / demo / lietota": 3
     },
     "with": {
-      "ean": 528,
-      "manufacturer": 2070,
-      "category_link": 5507,
+      "ean": 593,
+      "manufacturer": 2197,
+      "category_link": 5318,
       "price_sale": 0
     },
-    "compareAtHigher": 188
+    "compareAtHigher": 250
   },
   "cenueksperts": {
-    "items": 8346,
-    "decimal": 3001,
+    "items": 8676,
+    "decimal": 3059,
     "skipped": {
-      "nav apraksta": 9,
-      "ar defektu / demo / lietota": 4
+      "ar defektu / demo / lietota": 3
     }
   },
   "hindee": {
-    "items": 8327,
-    "decimal": 2991,
+    "items": 8676,
+    "decimal": 3059,
     "skipped": {
-      "dublikāts (nosaukums)": 28,
-      "ar defektu / demo / lietota": 4
+      "ar defektu / demo / lietota": 3
     },
-    "sameNameAsLv": 2,
-    "withCategory": 7872,
-    "categoryFromLv": 640,
-    "defaultCategory": 455
+    "sameNameAsLv": 1,
+    "withCategory": 8674,
+    "categoryFromLv": 5,
+    "defaultCategory": 2
   },
   "kaina24": {
-    "items": 8346,
-    "decimal": 2998,
+    "items": 8676,
+    "decimal": 3059,
     "skipped": {
-      "dublikāts (nosaukums)": 9,
-      "ar defektu / demo / lietota": 4
+      "ar defektu / demo / lietota": 3
     },
-    "sameNameAsLv": 3,
-    "withCategory": 7891,
-    "categoryFromLv": 640,
-    "defaultCategory": 455
+    "sameNameAsLv": 2,
+    "withCategory": 8674,
+    "categoryFromLv": 5,
+    "defaultCategory": 2
   },
   "google": {
-    "items": 8355,
-    "decimal": 3001,
-    "enriched": 8355,
+    "items": 16401,
+    "decimal": 3059,
+    "enriched": 16401,
     "skipped": {
-      "ar defektu / demo / lietota": 4
+      "ar defektu / demo / lietota": 3
     },
     "with": {
-      "gtin": 524,
-      "brand": 2070,
-      "color": 1631,
-      "size": 1032,
-      "pattern": 2,
-      "variant_option": 3179,
-      "item_group_id": 3179,
-      "additional_image_link": 6802,
-      "google_product_category": 6905,
-      "shipping": 10,
+      "gtin": 588,
+      "brand": 2354,
+      "color": 9529,
+      "size": 8996,
+      "pattern": 1,
+      "variant_option": 11185,
+      "item_group_id": 11185,
+      "additional_image_link": 12924,
+      "google_product_category": 7436,
+      "shipping": 9,
       "sale_price": 0
     }
   },
   "googleEe": {
-    "items": 8354,
-    "decimal": 3001,
-    "enriched": 8354,
+    "items": 16401,
+    "decimal": 3059,
+    "enriched": 16401,
     "skipped": {
-      "nav iztulkots angliski": 1,
-      "ar defektu / demo / lietota": 4
+      "ar defektu / demo / lietota": 3
     },
     "with": {
-      "gtin": 524,
-      "brand": 2069,
-      "color": 1621,
-      "size": 1032,
-      "pattern": 2,
-      "variant_option": 3179,
-      "item_group_id": 3179,
-      "additional_image_link": 6801,
-      "google_product_category": 6904,
-      "shipping": 8354,
+      "gtin": 588,
+      "brand": 2354,
+      "color": 9528,
+      "size": 8996,
+      "pattern": 1,
+      "variant_option": 11185,
+      "item_group_id": 11185,
+      "additional_image_link": 12924,
+      "google_product_category": 7436,
+      "shipping": 16401,
       "sale_price": 0
     },
-    "descriptionIsTitle": 9
+    "descriptionIsTitle": 0,
+    "typeNotTranslated": 7630,
+    "shippingFrom": "shopify"
   },
   "googleLt": {
-    "items": 8354,
-    "decimal": 3001,
-    "enriched": 8354,
+    "items": 16401,
+    "decimal": 3059,
+    "enriched": 16401,
     "skipped": {
-      "nav iztulkots angliski": 1,
-      "ar defektu / demo / lietota": 4
+      "ar defektu / demo / lietota": 3
     },
     "with": {
-      "gtin": 524,
-      "brand": 2069,
-      "color": 1621,
-      "size": 1032,
-      "pattern": 2,
-      "variant_option": 3179,
-      "item_group_id": 3179,
-      "additional_image_link": 6801,
-      "google_product_category": 6904,
-      "shipping": 8354,
+      "gtin": 588,
+      "brand": 2354,
+      "color": 9528,
+      "size": 8996,
+      "pattern": 1,
+      "variant_option": 11185,
+      "item_group_id": 11185,
+      "additional_image_link": 12924,
+      "google_product_category": 7436,
+      "shipping": 16401,
       "sale_price": 0
     },
-    "descriptionIsTitle": 9
+    "descriptionIsTitle": 0,
+    "typeNotTranslated": 7630,
+    "shippingFrom": "shopify"
+  },
+  "googleComAt": {
+    "items": 16401,
+    "decimal": 3059,
+    "enriched": 16401,
+    "skipped": {
+      "ar defektu / demo / lietota": 3
+    },
+    "with": {
+      "gtin": 588,
+      "brand": 2354,
+      "color": 9528,
+      "size": 8996,
+      "pattern": 1,
+      "variant_option": 11185,
+      "item_group_id": 11185,
+      "additional_image_link": 12924,
+      "google_product_category": 7436,
+      "shipping": 16401,
+      "sale_price": 0
+    },
+    "descriptionIsTitle": 0,
+    "typeNotTranslated": 7630,
+    "shippingFrom": "shopify"
+  },
+  "googleComBe": {
+    "items": 16401,
+    "decimal": 3059,
+    "enriched": 16401,
+    "skipped": {
+      "ar defektu / demo / lietota": 3
+    },
+    "with": {
+      "gtin": 588,
+      "brand": 2354,
+      "color": 9528,
+      "size": 8996,
+      "pattern": 1,
+      "variant_option": 11185,
+      "item_group_id": 11185,
+      "additional_image_link": 12924,
+      "google_product_category": 7436,
+      "shipping": 16401,
+      "sale_price": 0
+    },
+    "descriptionIsTitle": 0,
+    "typeNotTranslated": 7630,
+    "shippingFrom": "shopify"
+  },
+  "googleComNl": {
+    "items": 16401,
+    "decimal": 3059,
+    "enriched": 16401,
+    "skipped": {
+      "ar defektu / demo / lietota": 3
+    },
+    "with": {
+      "gtin": 588,
+      "brand": 2354,
+      "color": 9528,
+      "size": 8996,
+      "pattern": 1,
+      "variant_option": 11185,
+      "item_group_id": 11185,
+      "additional_image_link": 12924,
+      "google_product_category": 7436,
+      "shipping": 16401,
+      "sale_price": 0
+    },
+    "descriptionIsTitle": 0,
+    "typeNotTranslated": 7630,
+    "shippingFrom": "shopify"
+  },
+  "googleComIe": {
+    "items": 16401,
+    "decimal": 3059,
+    "enriched": 16401,
+    "skipped": {
+      "ar defektu / demo / lietota": 3
+    },
+    "with": {
+      "gtin": 588,
+      "brand": 2354,
+      "color": 9528,
+      "size": 8996,
+      "pattern": 1,
+      "variant_option": 11185,
+      "item_group_id": 11185,
+      "additional_image_link": 12924,
+      "google_product_category": 7436,
+      "shipping": 16401,
+      "sale_price": 0
+    },
+    "descriptionIsTitle": 0,
+    "typeNotTranslated": 7630,
+    "shippingFrom": "shopify"
+  },
+  "googleComIt": {
+    "items": 16401,
+    "decimal": 3059,
+    "enriched": 16401,
+    "skipped": {
+      "ar defektu / demo / lietota": 3
+    },
+    "with": {
+      "gtin": 588,
+      "brand": 2354,
+      "color": 9528,
+      "size": 8996,
+      "pattern": 1,
+      "variant_option": 11185,
+      "item_group_id": 11185,
+      "additional_image_link": 12924,
+      "google_product_category": 7436,
+      "shipping": 16401,
+      "sale_price": 0
+    },
+    "descriptionIsTitle": 0,
+    "typeNotTranslated": 7630,
+    "shippingFrom": "shopify"
+  },
+  "googleComEs": {
+    "items": 16401,
+    "decimal": 3059,
+    "enriched": 16401,
+    "skipped": {
+      "ar defektu / demo / lietota": 3
+    },
+    "with": {
+      "gtin": 588,
+      "brand": 2354,
+      "color": 9528,
+      "size": 8996,
+      "pattern": 1,
+      "variant_option": 11185,
+      "item_group_id": 11185,
+      "additional_image_link": 12924,
+      "google_product_category": 7436,
+      "shipping": 16401,
+      "sale_price": 0
+    },
+    "descriptionIsTitle": 0,
+    "typeNotTranslated": 7630,
+    "shippingFrom": "shopify"
+  },
+  "googleComSk": {
+    "items": 16401,
+    "decimal": 3059,
+    "enriched": 16401,
+    "skipped": {
+      "ar defektu / demo / lietota": 3
+    },
+    "with": {
+      "gtin": 588,
+      "brand": 2354,
+      "color": 9528,
+      "size": 8996,
+      "pattern": 1,
+      "variant_option": 11185,
+      "item_group_id": 11185,
+      "additional_image_link": 12924,
+      "google_product_category": 7436,
+      "shipping": 16401,
+      "sale_price": 0
+    },
+    "descriptionIsTitle": 0,
+    "typeNotTranslated": 7630,
+    "shippingFrom": "shopify"
+  },
+  "googleComGr": {
+    "items": 16401,
+    "decimal": 3059,
+    "enriched": 16401,
+    "skipped": {
+      "ar defektu / demo / lietota": 3
+    },
+    "with": {
+      "gtin": 588,
+      "brand": 2354,
+      "color": 9528,
+      "size": 8996,
+      "pattern": 1,
+      "variant_option": 11185,
+      "item_group_id": 11185,
+      "additional_image_link": 12924,
+      "google_product_category": 7436,
+      "shipping": 16401,
+      "sale_price": 0
+    },
+    "descriptionIsTitle": 0,
+    "typeNotTranslated": 7630,
+    "shippingFrom": "shopify"
+  },
+  "googleAdsCustom": {
+    "items": 15958,
+    "decimal": 3059,
+    "sale": 250,
+    "skipped": {
+      "attēls nav JPG/PNG/GIF/WebP": 168,
+      "ar defektu / demo / lietota": 3,
+      "attēlā augšupielādes ikona, foto bez ikonas nav (Google: maldinošs dizains)": 275
+    },
+    "notes": {
+      "apraksts saīsināts": 4165,
+      "nosaukums saīsināts": 10845,
+      "nosaukums no zīmola": 726,
+      "sākuma vārdi aprakstam": 1173,
+      "apraksts = kategorija": 1354,
+      "nosaukums: lielie burti": 2,
+      "apraksts: lielie burti": 22,
+      "bez veida vārda": 829,
+      "apakšvirsraksts saīsināts": 171,
+      "apakšvirsraksts: lielie burti": 3,
+      "dizaina nosaukums paturēts": 4103,
+      "dizains aprakstā": 1603,
+      "attēls bez ikonas": 40
+    },
+    "with": {
+      "subtitle": 10862,
+      "description": 15931,
+      "category": 15958,
+      "formatted_price": 3059,
+      "keywords": 15765
+    }
+  },
+  "googleLvPapildu": {
+    "items": 3301,
+    "decimal": 3301,
+    "products": 3205,
+    "label": "cut-to-length",
+    "skipped": {}
+  },
+  "piegade": {
+    "rates": 112,
+    "countries": 36,
+    "source": "unstable",
+    "withDays": 112,
+    "daysFromPrevious": 0,
+    "profiles": 1
   }
 }

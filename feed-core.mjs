@@ -331,6 +331,17 @@ export const CONFIG = {
     },
   },
 
+  // Google Merchant Center papildu plūsma (supplemental) veikala LV kontam 342375638, kura preces sūta Shopify Google &
+  // YouTube lietotne (ID shopify_ZZ_<produkta ID>_<varianta ID>, avots "Shopify App API"). Metrā grieztajām precēm
+  // return_policy_label, lai tām darbotos atgriešanas izņēmums: griezts pēc klienta mēra – neatgriežams (Edgars 06.12.2026).
+  // Lietotne pati šo lauku nesūta. Merchant Center: papildu avots (File URL) piesaistīts primārajam "Shopify App API".
+  googleShopifyAppSupplemental: {
+    file: 'google-lv-papildu.tsv',
+    idPrefix: 'shopify_ZZ_',
+    returnPolicyLabelCut: 'cut-to-length',
+    minItems: 50, // mazāk – aizdomīgi (paliek iepriekšējā versija)
+  },
+
   // Google Ads dinamiskā remarketinga plūsma, tips "Pielāgoti" (Custom), latviski (B ceļš, Edgars 24.11.2026).
   // Specifikācija: support.google.com/google-ads/answer/6053288 (sadaļa Custom). Kolonnu kopu pēc pirmās ielādes mainīt
   // nevar (vajag jaunu plūsmu), tāpēc tukšās kolonnas paliek failā. ID = Shopify varianta ciparu ID: Google atļauj tikai
@@ -2459,6 +2470,29 @@ function adsTexts(it, cfg, ctx) {
     }
   }
   return { title, subtitle, description, notes, source: full + (it._variantTitle ? ` | ${clean(it._variantTitle)}` : '') };
+}
+
+// Google Merchant Center papildu plūsma (TSV) LV kontam, kura preces sūta Shopify lietotne: katram metrā tirgoto preču
+// (tags CONFIG.decimalTag) variantam viena rinda "shopify_ZZ_<produkts>_<variants> <TAB> cut-to-length". products – tas
+// pats saraksts, ko saņem buildItems (aktīvās preces), lai etiķete būtu arī izpārdotajām un tām, kuru atlikums zem 1 m
+// (Shopify lietotne tās Google sūta tik un tā). Pārējās preces netiek minētas – tām paliek parastā atgriešanas politika.
+export function toGoogleShopifySupplementalTsv(products, cfg = CONFIG) {
+  const c = cfg.googleShopifyAppSupplemental;
+  const num = (id) => (id != null ? String(id).split('/').pop() : '');
+  const ids = new Set();
+  let decimalProducts = 0;
+  for (const p of products) {
+    if (!(p.tags || []).includes(cfg.decimalTag)) continue;
+    decimalProducts++;
+    const pid = num(p.id);
+    for (const v of p.variants || []) {
+      const vid = num(v.id);
+      if (/^\d+$/.test(pid) && /^\d+$/.test(vid)) ids.add(`${c.idPrefix}${pid}_${vid}`);
+    }
+  }
+  const rows = [...ids].sort().map((id) => `${id}\t${c.returnPolicyLabelCut}`);
+  return { tsv: ['id\treturn_policy_label', ...rows].join('\n') + '\n',
+    stats: { items: rows.length, decimal: rows.length, products: decimalProducts, label: c.returnPolicyLabelCut, skipped: {} } };
 }
 
 /**

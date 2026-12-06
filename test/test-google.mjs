@@ -1,6 +1,6 @@
 // Google Merchant Center (google-lv.xml, google-ee-en.xml, google-lt-en.xml, google-com-XX.xml) pārbaudes: node test/test-google.mjs
 import assert from 'node:assert/strict';
-import { buildItems, toGoogleXml, googleGtin, googleColor, htmlToPlain, CONFIG, comMarkets } from '../feed-core.mjs';
+import { buildItems, toGoogleXml, toGoogleShopifySupplementalTsv, googleGtin, googleColor, htmlToPlain, CONFIG, comMarkets } from '../feed-core.mjs';
 import { normalizeLvStore } from '../generate.mjs';
 import { liveShipping } from '../shipping.mjs';
 
@@ -262,6 +262,23 @@ const eeCut = eeAll.filter((b) => b.includes('<g:return_policy_label>cut-to-leng
 assert.ok(eeMetre.length >= 1, 'EE failā ir metrā tirgota prece');
 assert.deepEqual(eeCut, eeMetre, 'EE: return_policy_label tieši metrā tirgotajām (04.12.2026)');
 assert.ok(!xml.includes('return_policy_label'), 'LV failā izņēmuma vēl nav');
+// LV konts 342375638 (preces sūta Shopify lietotne, ID shopify_ZZ_<produkts>_<variants>): papildu plūsma google-lv-papildu.tsv
+// – katram metrā tirgoto preču variantam (arī izpārdotam un ar atlikumu zem 1 m) "cut-to-length", citām precēm – nekas
+const izparduts = p({ title: 'Lins – zils', handle: 'lins-zils', tags: ['decimal'], variants: [v({ price: 0.8, qty: 0 }), v({ title: 'Balts', price: 0.8, qty: 3 })] });
+const sup = toGoogleShopifySupplementalTsv([...products, izparduts], CONFIG);
+const supLines = sup.tsv.split('\n');
+assert.equal(supLines[0], 'id\treturn_policy_label', 'galvene');
+assert.equal(supLines.at(-1), '', 'beigās viena jaunā rinda');
+const supRows = supLines.slice(1, -1);
+const supWant = [audums, mazs, izparduts].flatMap((pr) => pr.variants.map((_, i) => `shopify_ZZ_${pid(pr)}_${vid(pr, i)}\tcut-to-length`)).sort();
+assert.deepEqual(supRows, supWant, 'tieši metrā tirgoto preču varianti (arī 0 atlikums un 0,9 m), sakārtoti');
+assert.ok(supRows.every((r) => /^shopify_ZZ_\d+_\d+\tcut-to-length$/.test(r)), 'ID kā Shopify lietotnei');
+assert.ok(!sup.tsv.includes(`_${vid(drops)}\t`) && !sup.tsv.includes(`_${vid(manekens)}\t`), 'ne metrā – nav');
+assert.equal(sup.stats.items, supWant.length);
+assert.equal(sup.stats.products, 3);
+assert.equal(toGoogleShopifySupplementalTsv([...products, izparduts, audums], CONFIG).tsv, sup.tsv, 'atkārtots ID – vienreiz');
+assert.ok(!sup.tsv.includes('\r') && !sup.tsv.includes('"'), 'tīrs TSV');
+assert.equal(CONFIG.googleShopifyAppSupplemental.file, 'google-lv-papildu.tsv');
 
 // Krāsa (Google answer/6324487): tikai krāsa, vairākas – ar "/", ne apraksts vai varianta numurs
 assert.equal(googleColor('forget-me-not blue - light pink'), 'forget-me-not blue/light pink');
